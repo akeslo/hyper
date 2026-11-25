@@ -205,18 +205,13 @@ export default class Term extends React.PureComponent<
       }
       Term.reportRenderer(props.uid, useWebGL ? 'WebGL' : 'Canvas');
 
-      const shallActivateWebLink = (event: MouseEvent): boolean => {
-        if (!event) return false;
-        return props.webLinksActivationKey ? event[`${props.webLinksActivationKey}Key`] : true;
-      };
-
       // eslint-disable-next-line @typescript-eslint/unbound-method
       this.term.attachCustomKeyEventHandler(this.keyboardHandler);
       this.term.loadAddon(this.fitAddon);
       this.term.loadAddon(this.searchAddon);
       this.term.loadAddon(
         new WebLinksAddon((event, uri) => {
-          if (shallActivateWebLink(event)) void shell.openExternal(uri);
+          if (this.shallActivateWebLink(event)) void shell.openExternal(uri);
         })
       );
       this.term.open(this.termRef);
@@ -248,6 +243,18 @@ export default class Term extends React.PureComponent<
       this.fitAddon = props.fitAddon!;
       this.searchAddon = props.searchAddon!;
     }
+
+    // Links a program marks with OSC 8. Their text can hide where they lead, so
+    // xterm.js asks first. It would then use window.open(), which must never
+    // open a child window here (see setWindowOpenHandler in app/ui/window.ts).
+    this.term.options.linkHandler = {
+      activate: (event, uri) => {
+        if (!this.shallActivateWebLink(event)) return;
+        if (confirm(`Do you want to navigate to ${uri}?\n\nWARNING: This link could potentially be dangerous`)) {
+          void shell.openExternal(uri);
+        }
+      }
+    };
 
     try {
       this.term.element!.style.padding = props.padding;
@@ -322,6 +329,12 @@ export default class Term extends React.PureComponent<
 
     terms[this.props.uid] = this;
   }
+
+  shallActivateWebLink = (event: MouseEvent): boolean => {
+    if (!event) return false;
+    const {webLinksActivationKey} = this.props;
+    return webLinksActivationKey ? event[`${webLinksActivationKey}Key`] : true;
+  };
 
   getTermDocument() {
     console.warn(

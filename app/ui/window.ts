@@ -11,7 +11,7 @@ import {getWorkingDirectoryFromPID} from 'native-process-working-directory';
 import electronDragClick from 'quine-electron-drag-click';
 import {v4 as uuidv4} from 'uuid';
 
-import type {sessionExtraOptions} from '../../typings/common';
+import type {sessionExtraOptions, Session as SessionInfo} from '../../typings/common';
 import type {configOptions} from '../../typings/config';
 import {execCommand} from '../commands';
 import {getDefaultProfile} from '../config';
@@ -22,6 +22,7 @@ import {decorateSessionOptions, decorateSessionClass} from '../plugins';
 import createRPC from '../rpc';
 import Session from '../session';
 import updater from '../updater';
+import CrashGuard from '../utils/crash-guard';
 import {setRendererType, unsetRendererType} from '../utils/renderer-utils';
 import toElectronBackgroundColor from '../utils/to-electron-background-color';
 
@@ -74,6 +75,13 @@ export function newWindow(
   const rpc = createRPC(window);
   const sessions = new Map<string, Session>();
 
+  // Sessions live in this process, so they outlive a renderer that crashes.
+  // These reconnect them to the renderer that replaces it.
+  const sessionInfos = new Map<string, SessionInfo>();
+  const sessionsToRestore = new Set<string>();
+  const crashGuard = new CrashGuard();
+  let rendererCrashed = false;
+
   const updateBackgroundColor = () => {
     const cfg_ = app.plugins.getDecoratedConfig(profileName);
     window.setBackgroundColor(toElectronBackgroundColor(cfg_.backgroundColor || '#000'));
@@ -99,6 +107,15 @@ export function newWindow(
 
   rpc.on('init', () => {
     console.log('[window] received init from renderer');
+
+    if (rendererCrashed) {
+      rendererCrashed = false;
+      if (sessionInfos.size) {
+        restoreSessions();
+        return;
+      }
+    }
+
     window.show();
     updateBackgroundColor();
 
@@ -125,6 +142,17 @@ export function newWindow(
       console.log('ignoring auto updates during dev');
     }
   });
+
+  function restoreSessions() {
+    console.log('[window] restoring sessions:', sessionInfos.size);
+    const added = new Set<string>();
+    sessionInfos.forEach((info) => {
+      // A pane whose neighbor is gone becomes a tab
+      const isPane = Boolean(info.splitDirection && info.activeUid && added.has(info.activeUid));
+      rpc.emit('session add', isPane ? info : {...info, splitDirection: undefined, activeUid: undefined});
+      added.add(info.uid);
+    });
+  }
 
   function createSession(extraOptions: sessionExtraOptions = {}) {
     const uid = uuidv4();
@@ -193,7 +221,7 @@ export function newWindow(
 
     sessions.set(options.uid, session);
     console.log('[window] emitting session add, uid:', options.uid);
-    rpc.emit('session add', {
+    const info = {
       rows: options.rows,
       cols: options.cols,
       uid: options.uid,
@@ -202,16 +230,24 @@ export function newWindow(
       pid: session.pty ? session.pty.pid : null,
       activeUid: options.activeUid ?? undefined,
       profile: options.profile
-    });
+    };
+    sessionInfos.set(options.uid, info);
+    rpc.emit('session add', info);
 
     session.on('data', (data: string) => {
-      rpc.emit('session data', data);
+      // Until its terminal exists again, a restored session has nowhere to
+      // write. The redraw that follows shows what is missed here.
+      if (!sessionsToRestore.has(options.uid)) {
+        rpc.emit('session data', data);
+      }
     });
 
     session.on('exit', () => {
       rpc.emit('session exit', {uid: options.uid});
       unsetRendererType(options.uid);
       sessions.delete(options.uid);
+      sessionInfos.delete(options.uid);
+      sessionsToRestore.delete(options.uid);
     });
   });
 
@@ -232,7 +268,14 @@ export function newWindow(
   });
   rpc.on('resize', ({uid, cols, rows}) => {
     const session = sessions.get(uid);
-    if (session) {
+    if (!session) {
+      return;
+    }
+    // A terminal reports its size once it is mounted
+    if (sessionsToRestore.delete(uid)) {
+      rpc.emit('session data', uid + session.modes.restore());
+      session.redraw({cols, rows});
+    } else {
       session.resize({cols, rows});
     }
   });
@@ -297,14 +340,36 @@ export function newWindow(
       session.destroy();
       sessions.delete(key);
     });
+    sessionInfos.clear();
+    sessionsToRestore.clear();
   };
   // we reset the rpc channel only upon
   // subsequent refreshes (ie: F5)
   let i = 0;
   window.webContents.on('did-navigate', () => {
-    if (i++) {
+    if (i++ && !rendererCrashed) {
       deleteSessions();
     }
+  });
+
+  // Without its renderer the window is blank, but its sessions still run:
+  // load the renderer again and give them back to it.
+  window.webContents.on('render-process-gone', (_event, {reason}) => {
+    if (reason === 'clean-exit') {
+      return;
+    }
+    rendererCrashed = true;
+    sessionInfos.forEach((_info, uid) => sessionsToRestore.add(uid));
+    if (!crashGuard.allow()) {
+      console.error('[window] the renderer keeps crashing, not reloading it');
+      return;
+    }
+    // Not from inside the event: the crashed renderer is still being torn down
+    setTimeout(() => {
+      if (!window.isDestroyed()) {
+        window.webContents.reload();
+      }
+    }, 100);
   });
 
   const handleDroppedURL = (url: string) => {
@@ -330,9 +395,11 @@ export function newWindow(
     const data = handleDroppedURL(url);
     if (data) {
       rpc.emit('session data send', data);
-      return {action: 'deny'};
     }
-    return {action: 'allow'};
+    // Never allow a child window. It would share this renderer's process with
+    // Node.js enabled, and Electron before 42.x crashes the process when such a
+    // window navigates or closes (https://github.com/electron/electron/pull/52964).
+    return {action: 'deny'};
   });
 
   // expose internals to extension authors

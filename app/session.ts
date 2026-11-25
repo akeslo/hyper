@@ -12,6 +12,7 @@ import {productName, version} from './package.json';
 import {getDecoratedEnv} from './plugins';
 import {isFlatpak} from './utils/flatpak';
 import {getFallBackShellConfig} from './utils/shell-fallback';
+import TerminalModes from './utils/terminal-modes';
 
 const createNodePtyError = () =>
   new Error(
@@ -99,6 +100,8 @@ export default class Session extends EventEmitter {
   ended: boolean;
   initTimestamp: number;
   profile!: string;
+  modes = new TerminalModes();
+  redrawTimeout?: NodeJS.Timeout;
   constructor(options: SessionOptions) {
     super();
     this.pty = null;
@@ -204,6 +207,7 @@ export default class Session extends EventEmitter {
       if (this.ended) {
         return;
       }
+      this.modes.write(chunk);
       this.batcher?.write(chunk);
     });
 
@@ -266,6 +270,8 @@ No fallback available, please check the shell config.
   }
 
   resize({cols, rows}: {cols: number; rows: number}) {
+    // A newer size replaces the one a pending redraw would go back to
+    clearTimeout(this.redrawTimeout);
     if (this.pty) {
       try {
         this.pty.resize(cols, rows);
@@ -276,6 +282,17 @@ No fallback available, please check the shell config.
     } else {
       console.warn('Warning: Attempted to resize a session with no pty');
     }
+  }
+
+  // Makes the program repaint its whole screen. Setting the size it already
+  // has would not signal it, so the size is changed first.
+  redraw({cols, rows}: {cols: number; rows: number}) {
+    this.resize({cols, rows: rows > 1 ? rows - 1 : rows + 1});
+    this.redrawTimeout = setTimeout(() => {
+      if (!this.ended) {
+        this.resize({cols, rows});
+      }
+    }, 100);
   }
 
   destroy() {
