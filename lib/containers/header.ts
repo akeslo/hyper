@@ -3,8 +3,9 @@ import {createSelector} from 'reselect';
 import type {HyperState, HyperDispatch, ITab} from '../../typings/hyper';
 import {closeTab, changeTab, maximize, openHamburgerMenu, unmaximize, minimize, close} from '../actions/header';
 import {requestTermGroup} from '../actions/term-groups';
+import {execCommand} from '../actions/ui';
 import Header from '../components/header';
-import {getRootGroups} from '../selectors';
+import {getBackgroundColor, getRootGroups} from '../selectors';
 import {connect} from '../utils/plugins';
 
 const isMac = /Mac/.test(navigator.userAgent);
@@ -35,7 +36,8 @@ const mapStateToProps = (state: HyperState) => {
     tabs: getTabs(state),
     activeMarkers: state.ui.activityMarkers,
     borderColor: state.ui.borderColor,
-    backgroundColor: state.ui.backgroundColor,
+    backgroundColor: getBackgroundColor(state),
+    sidebar: state.ui.sidebar,
     maximized: state.ui.maximized,
     fullScreen: state.ui.fullScreen,
     showHamburgerMenu: state.ui.showHamburgerMenu,
@@ -73,6 +75,10 @@ const mapDispatchToProps = (dispatch: HyperDispatch) => {
 
     close: () => {
       dispatch(close());
+    },
+
+    hideSidebar: () => {
+      dispatch(execCommand('window:toggleSidebar', undefined));
     },
 
     openNewTab: (profile: string) => {

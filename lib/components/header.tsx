@@ -3,6 +3,7 @@ import React, {forwardRef, useState} from 'react';
 import type {HeaderProps} from '../../typings/hyper';
 import {decorate, getTabsProps} from '../utils/plugins';
 
+import Sidebar from './sidebar';
 import Tabs_ from './tabs';
 
 const Tabs = decorate(Tabs_, 'Tabs');
@@ -79,9 +80,11 @@ const Header = forwardRef<HTMLElement, HeaderProps>((props, ref) => {
   const {isMac} = props;
   const {borderColor} = props;
   let title = 'Hyper';
-  if (props.tabs.length === 1 && props.tabs[0].title) {
-    // if there's only one tab we use its title as the window title
-    title = props.tabs[0].title;
+  // if there's only one tab, or the tabs are in the sidebar, we use the title
+  // of the active one as the window title
+  const titleTab = props.sidebar ? props.tabs.find((tab) => tab.isActive) : props.tabs.length === 1 && props.tabs[0];
+  if (titleTab && titleTab.title) {
+    title = titleTab.title;
   }
   const {hambMenu, winCtrls} = getWindowHeaderConfig();
   const left = winCtrls === 'left';
@@ -99,7 +102,7 @@ const Header = forwardRef<HTMLElement, HeaderProps>((props, ref) => {
     >
       {!isMac && (
         <div
-          className={`header_windowHeader ${props.tabs.length > 1 ? 'header_windowHeaderWithBorder' : ''}`}
+          className={`header_windowHeader ${props.tabs.length > 1 || props.sidebar ? 'header_windowHeaderWithBorder' : ''}`}
           style={{borderColor}}
         >
           {hambMenu && (
@@ -143,9 +146,22 @@ const Header = forwardRef<HTMLElement, HeaderProps>((props, ref) => {
           fullScreen: props.fullScreen,
           defaultProfile: props.defaultProfile,
           profiles: props.profiles.asMutable({deep: true}),
-          openNewTab: props.openNewTab
+          openNewTab: props.openNewTab,
+          sidebar: props.sidebar
         })}
       />
+      {props.sidebar && (
+        <Sidebar
+          tabs={props.tabs}
+          borderColor={borderColor}
+          isMac={isMac}
+          onChange={onChangeIntent}
+          onClose={props.onCloseTab}
+          onHide={props.hideSidebar}
+          defaultProfile={props.defaultProfile}
+          openNewTab={props.openNewTab}
+        />
+      )}
       {props.customChildren}
 
       <style jsx>{`

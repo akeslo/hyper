@@ -5,6 +5,7 @@ import {registerCommandHandlers} from '../command-registry';
 import {ObjectTypedKeys} from '../utils/object';
 import {decorate, getTermGroupProps} from '../utils/plugins';
 
+import {SIDEBAR_WIDTH} from './sidebar';
 import StyleSheet_ from './style-sheet';
 import type Term from './term';
 import TermGroup_ from './term-group';
@@ -73,9 +74,12 @@ export default class Terms extends React.Component<React.PropsWithChildren<Terms
   }
 
   render() {
-    const shift = !isMac && this.props.termGroups.length > 1;
+    const shift = !isMac && this.props.termGroups.length > 1 && !this.props.sidebar;
     return (
-      <div className={`terms_terms ${shift ? 'terms_termsShifted' : 'terms_termsNotShifted'}`}>
+      <div
+        className={`terms_terms ${shift ? 'terms_termsShifted' : 'terms_termsNotShifted'}`}
+        style={{left: this.props.sidebar ? SIDEBAR_WIDTH : 0}}
+      >
         {this.props.customChildrenBefore}
         {this.props.termGroups.map((termGroup) => {
           const {uid} = termGroup;

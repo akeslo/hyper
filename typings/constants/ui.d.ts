@@ -22,6 +22,7 @@ export const UI_ENTER_FULLSCREEN = 'UI_ENTER_FULLSCREEN';
 export const UI_LEAVE_FULLSCREEN = 'UI_LEAVE_FULLSCREEN';
 export const UI_CONTEXTMENU_OPEN = 'UI_CONTEXTMENU_OPEN';
 export const UI_COMMAND_EXEC = 'UI_COMMAND_EXEC';
+export const UI_WINDOW_APPEARANCE = 'UI_WINDOW_APPEARANCE';
 
 export interface UIFontSizeSetAction {
   type: typeof UI_FONT_SIZE_SET;
@@ -99,6 +100,11 @@ export interface UICommandExecAction {
   type: typeof UI_COMMAND_EXEC;
   command: string;
 }
+export interface UIWindowAppearanceAction {
+  type: typeof UI_WINDOW_APPEARANCE;
+  backgroundColor: string | null;
+  sidebar: boolean;
+}
 
 export type UIActions =
   | UIFontSizeSetAction
@@ -124,4 +130,5 @@ export type UIActions =
   | UIEnterFullscreenAction
   | UILeaveFullscreenAction
   | UIContextmenuOpenAction
-  | UICommandExecAction;
+  | UICommandExecAction
+  | UIWindowAppearanceAction;

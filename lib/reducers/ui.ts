@@ -21,7 +21,8 @@ import {
   UI_WINDOW_UNMAXIMIZE,
   UI_WINDOW_GEOMETRY_CHANGED,
   UI_ENTER_FULLSCREEN,
-  UI_LEAVE_FULLSCREEN
+  UI_LEAVE_FULLSCREEN,
+  UI_WINDOW_APPEARANCE
 } from '../../typings/constants/ui';
 import {UPDATE_AVAILABLE} from '../../typings/constants/updater';
 import type {uiState, Mutable, IUiReducer} from '../../typings/hyper';
@@ -91,6 +92,8 @@ const initial: uiState = Immutable<Mutable<uiState>>({
   fullScreen: false,
   foregroundColor: '#fff',
   backgroundColor: '#000',
+  backgroundColorOverride: null,
+  sidebar: true,
   maximized: false,
   updateVersion: null,
   updateNotes: null,
@@ -453,6 +456,10 @@ const reducer: IUiReducer = (state = initial, action) => {
 
     case UI_LEAVE_FULLSCREEN:
       state_ = state.set('fullScreen', false);
+      break;
+
+    case UI_WINDOW_APPEARANCE:
+      state_ = state.merge({backgroundColorOverride: action.backgroundColor, sidebar: action.sidebar});
       break;
   }
 

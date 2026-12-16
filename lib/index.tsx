@@ -16,9 +16,11 @@ import * as uiActions from './actions/ui';
 import * as updaterActions from './actions/updater';
 import HyperContainer from './containers/hyper';
 import rpc from './rpc';
+import {getBackgroundColor} from './selectors';
 import configureStore from './store/configure-store';
 import * as config from './utils/config';
 import {getBase64FileData} from './utils/file';
+import pickBackgroundColor from './utils/pick-background-color';
 import * as plugins from './utils/plugins';
 
 console.log('[renderer] index.tsx starting, platform:', process.platform);
@@ -37,6 +39,7 @@ Object.defineProperty(window, 'store', {get: () => store_});
 Object.defineProperty(window, 'rpc', {get: () => rpc});
 Object.defineProperty(window, 'config', {get: () => config});
 Object.defineProperty(window, 'plugins', {get: () => plugins});
+window.pickBackgroundColor = () => pickBackgroundColor(getBackgroundColor(store_.getState()));
 
 const fetchFileData = (configData: configOptions) => {
   const configInfo: configOptions = {...configData, bellSound: null};
@@ -236,6 +239,10 @@ rpc.on('add notification', ({text, url, dismissable}) => {
 
 rpc.on('enter full screen', () => {
   store_.dispatch(uiActions.enterFullScreen());
+});
+
+rpc.on('window appearance', ({backgroundColor, sidebar}) => {
+  store_.dispatch(uiActions.setWindowAppearance(backgroundColor, sidebar));
 });
 
 rpc.on('leave full screen', () => {

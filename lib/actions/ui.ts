@@ -22,7 +22,8 @@ import {
   UI_LEAVE_FULLSCREEN,
   UI_OPEN_SSH_URL,
   UI_CONTEXTMENU_OPEN,
-  UI_COMMAND_EXEC
+  UI_COMMAND_EXEC,
+  UI_WINDOW_APPEARANCE
 } from '../../typings/constants/ui';
 import type {HyperState, HyperDispatch, HyperActions, ITermGroups} from '../../typings/hyper';
 import rpc from '../rpc';
@@ -295,6 +296,14 @@ export function leaveFullScreen(): HyperActions {
   };
 }
 
+export function setWindowAppearance(backgroundColor: string | null, sidebar: boolean): HyperActions {
+  return {
+    type: UI_WINDOW_APPEARANCE,
+    backgroundColor,
+    sidebar
+  };
+}
+
 export function openSSH(destination: SSHDestination) {
   return (dispatch: HyperDispatch) => {
     dispatch({
@@ -322,7 +331,7 @@ export function openSSH(destination: SSHDestination) {
   };
 }
 
-export function execCommand(command: string, fn: (e: any, dispatch: HyperDispatch) => void, e: any) {
+export function execCommand(command: string, fn: ((e: any, dispatch: HyperDispatch) => void) | undefined, e?: any) {
   return (dispatch: HyperDispatch) =>
     dispatch({
       type: UI_COMMAND_EXEC,

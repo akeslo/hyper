@@ -24,6 +24,8 @@ declare global {
       clean: () => void;
       rpc: Server;
       profileName: string;
+      setBackgroundOverride: (color?: string) => void;
+      toggleSidebar: () => void;
     }
   }
 }

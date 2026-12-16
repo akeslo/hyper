@@ -8,3 +8,5 @@ export const getRootGroups = createSelector(getTermGroups, (termGroups) =>
     .map((uid) => termGroups[uid])
     .filter(({parentUid}) => !parentUid)
 );
+
+export const getBackgroundColor = ({ui}: HyperState) => ui.backgroundColorOverride || ui.backgroundColor;

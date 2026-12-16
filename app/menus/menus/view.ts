@@ -1,5 +1,7 @@
 import type {BrowserWindow, MenuItemConstructorOptions} from 'electron';
 
+import backgroundColorMenu from './background-color';
+
 const viewMenu = (
   commandKeys: Record<string, string>,
   execCommand: (command: string, focusedWindow?: BrowserWindow) => void
@@ -28,6 +30,17 @@ const viewMenu = (
           execCommand('window:devtools', focusedWindow as BrowserWindow);
         }
       },
+      {
+        type: 'separator'
+      },
+      {
+        label: 'Toggle Sidebar',
+        accelerator: commandKeys['window:toggleSidebar'],
+        click: (item, focusedWindow) => {
+          execCommand('window:toggleSidebar', focusedWindow as BrowserWindow);
+        }
+      },
+      backgroundColorMenu(execCommand),
       {
         type: 'separator'
       },

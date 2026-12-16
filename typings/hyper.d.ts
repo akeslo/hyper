@@ -8,6 +8,7 @@ declare global {
     __rpcId: string;
     rpc: Client;
     focusActiveTerm: (uid?: string) => void;
+    pickBackgroundColor: () => void;
     profileName: string;
   }
 
@@ -49,6 +50,7 @@ export type uiState = Immutable<{
   activeUid: string | null;
   activityMarkers: Record<string, boolean>;
   backgroundColor: string;
+  backgroundColorOverride: string | null;
   bell: 'SOUND' | false;
   bellSoundURL: string | null;
   bellSound: string | null;
@@ -99,6 +101,7 @@ export type uiState = Immutable<{
   selectionColor: string;
   showHamburgerMenu: boolean | '';
   showWindowControls: boolean | 'left' | '';
+  sidebar: boolean;
   termCSS: string;
   uiFontFamily: string;
   updateCanInstall: null | boolean;
@@ -251,7 +254,16 @@ export type TabsProps = {
   defaultProfile: string;
   profiles: configOptions['profiles'];
   openNewTab: (profile: string) => void;
+  sidebar: boolean;
 } & extensionProps;
+
+export type SidebarProps = Pick<
+  TabsProps,
+  'tabs' | 'borderColor' | 'onChange' | 'onClose' | 'defaultProfile' | 'openNewTab'
+> & {
+  isMac: boolean;
+  onHide: () => void;
+};
 
 export type NotificationProps = {
   backgroundColor: string;

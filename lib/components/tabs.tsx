@@ -6,13 +6,16 @@ import type {ITab, TabsProps} from '../../typings/hyper';
 import {decorate, getTabProps} from '../utils/plugins';
 
 import DropdownButton from './new-tab';
+import {SIDEBAR_WIDTH} from './sidebar';
 import Tab_ from './tab';
 
 const Tab = decorate(Tab_, 'Tab');
 const isMac = /Mac/.test(navigator.userAgent);
 
 const Tabs = forwardRef<HTMLElement, TabsProps>((props, ref) => {
-  const {tabs = [], borderColor, onChange, onClose, fullScreen} = props;
+  const {tabs = [], borderColor, onChange, onClose, fullScreen, sidebar} = props;
+  const showTabs = tabs.length > 1 && !sidebar;
+  const titleTab = sidebar ? tabs.find((tab) => tab.isActive) : tabs[0];
 
   const [shouldFocusCounter, setShouldFocusCounter] = useState({
     index: 0,
@@ -31,7 +34,7 @@ const Tabs = forwardRef<HTMLElement, TabsProps>((props, ref) => {
     scrollToActiveTab(tabs);
   }, [tabs, tabs.length]);
 
-  const hide = !isMac && tabs.length === 1;
+  const hide = !isMac && !showTabs;
 
   const handleWheel = (event: React.WheelEvent<HTMLUListElement>) => {
     // A plain vertical mouse wheel only ever reports deltaY. macOS trackpads
@@ -45,8 +48,8 @@ const Tabs = forwardRef<HTMLElement, TabsProps>((props, ref) => {
   return (
     <nav className={`tabs_nav ${hide ? 'tabs_hiddenNav' : ''}`} ref={ref}>
       {props.customChildrenBefore}
-      {tabs.length === 1 && isMac ? <div className="tabs_title">{tabs[0].title}</div> : null}
-      {tabs.length > 1 ? (
+      {!showTabs && titleTab && isMac ? <div className="tabs_title">{titleTab.title}</div> : null}
+      {showTabs ? (
         <>
           <ul key="list" className={`tabs_list ${fullScreen && isMac ? 'tabs_fullScreen' : ''}`} onWheel={handleWheel}>
             {tabs.map((tab, i) => {
@@ -77,7 +80,7 @@ const Tabs = forwardRef<HTMLElement, TabsProps>((props, ref) => {
           )}
         </>
       ) : null}
-      <DropdownButton {...props} tabsVisible={tabs.length > 1} />
+      <DropdownButton {...props} tabsVisible={showTabs} />
       {props.customChildren}
 
       <style jsx>{`
@@ -106,7 +109,7 @@ const Tabs = forwardRef<HTMLElement, TabsProps>((props, ref) => {
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
-          padding-left: 76px;
+          padding-left: ${sidebar ? SIDEBAR_WIDTH + 34 : 76}px;
           padding-right: 76px;
           flex-grow: 1;
         }

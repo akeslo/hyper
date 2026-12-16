@@ -16,6 +16,7 @@ import type {configOptions} from '../../typings/config';
 import {execCommand} from '../commands';
 import {getDefaultProfile} from '../config';
 import {icon, homeDirectory} from '../config/paths';
+import {getSidebar, setSidebar} from '../config/windows';
 import fetchNotifications from '../notifications';
 import notify from '../notify';
 import {decorateSessionOptions, decorateSessionClass} from '../plugins';
@@ -25,6 +26,7 @@ import updater from '../updater';
 import CrashGuard from '../utils/crash-guard';
 import {setRendererType, unsetRendererType} from '../utils/renderer-utils';
 import toElectronBackgroundColor from '../utils/to-electron-background-color';
+import {applyBackgroundOverride} from '../utils/window-background';
 
 import contextMenuTemplate from './contextmenu';
 
@@ -82,10 +84,29 @@ export function newWindow(
   const crashGuard = new CrashGuard();
   let rendererCrashed = false;
 
-  const updateBackgroundColor = () => {
+  // Kept here and not in the renderer, so that they outlive a reload or a crash
+  let backgroundOverride: string | undefined;
+  let sidebar = getSidebar();
+
+  const updateAppearance = () => {
     const cfg_ = app.plugins.getDecoratedConfig(profileName);
-    window.setBackgroundColor(toElectronBackgroundColor(cfg_.backgroundColor || '#000'));
+    const backgroundColor = applyBackgroundOverride(cfg_.backgroundColor || '#000', backgroundOverride);
+    window.setBackgroundColor(toElectronBackgroundColor(backgroundColor));
+    rpc.emit('window appearance', {backgroundColor: backgroundOverride ? backgroundColor : null, sidebar});
   };
+
+  window.setBackgroundOverride = (color) => {
+    backgroundOverride = color;
+    updateAppearance();
+  };
+  window.toggleSidebar = () => {
+    sidebar = !sidebar;
+    setSidebar(sidebar);
+    updateAppearance();
+  };
+  rpc.on('set background color', (color) => {
+    window.setBackgroundOverride(color);
+  });
 
   // config changes
   const cfgUnsubscribe = app.config.subscribe(() => {
@@ -100,13 +121,16 @@ export function newWindow(
     }
 
     // update background color if necessary
-    updateBackgroundColor();
+    updateAppearance();
 
     cfg = cfg_;
   });
 
   rpc.on('init', () => {
     console.log('[window] received init from renderer');
+
+    // Before any session is added, so that terminals start at the right size
+    updateAppearance();
 
     if (rendererCrashed) {
       rendererCrashed = false;
@@ -117,7 +141,6 @@ export function newWindow(
     }
 
     window.show();
-    updateBackgroundColor();
 
     // If no callback is passed to createWindow,
     // a new session will be created by default.
@@ -416,7 +439,7 @@ export function newWindow(
   const pluginsUnsubscribe = app.plugins.subscribe(() => {
     load();
     window.webContents.send('plugins change');
-    updateBackgroundColor();
+    updateAppearance();
   });
 
   // Keep track of focus time of every window, to figure out

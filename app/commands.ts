@@ -5,6 +5,7 @@ import {openConfig, getConfig} from './config';
 import {updatePlugins} from './plugins';
 import {installCLI} from './utils/cli-install';
 import * as systemContextMenu from './utils/system-context-menu';
+import {backgroundPresets} from './utils/window-background';
 
 const commands: Record<string, (focusedWindow?: BrowserWindow) => void> = {
   'window:new': () => {
@@ -135,8 +136,25 @@ const commands: Record<string, (focusedWindow?: BrowserWindow) => void> = {
   },
   'window:toggleKeepOnTop': (focusedWindow) => {
     focusedWindow?.setAlwaysOnTop(!focusedWindow.isAlwaysOnTop());
+  },
+  'window:toggleSidebar': (focusedWindow) => {
+    focusedWindow?.toggleSidebar();
+  },
+  'window:backgroundColor:reset': (focusedWindow) => {
+    focusedWindow?.setBackgroundOverride(undefined);
+  },
+  'window:backgroundColor:custom': (focusedWindow) => {
+    // Chromium only opens a color picker on a user gesture, which a menu click
+    // is not to the renderer. The second argument makes it count as one.
+    void focusedWindow?.webContents.executeJavaScript('window.pickBackgroundColor()', true);
   }
 };
+
+backgroundPresets.forEach(({name, color}) => {
+  commands[`window:backgroundColor:${name.toLowerCase()}`] = (focusedWindow) => {
+    focusedWindow?.setBackgroundOverride(color);
+  };
+});
 
 //Special numeric command
 ([1, 2, 3, 4, 5, 6, 7, 8, 'last'] as const).forEach((cmdIndex) => {

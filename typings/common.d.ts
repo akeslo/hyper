@@ -52,6 +52,7 @@ export type MainEvents = {
   'open hamburger menu': {x: number; y: number};
   'quit and install': never;
   resize: {uid: string; cols: number; rows: number};
+  'set background color': string;
   unmaximize: never;
 };
 
@@ -102,6 +103,8 @@ export type RendererEvents = {
   'session exit': {uid: string};
   'windowGeometry change': {isMaximized: boolean};
   move: {bounds: {x: number; y: number}};
+  // backgroundColor is null when the window uses the configured one
+  'window appearance': {backgroundColor: string | null; sidebar: boolean};
   'enter full screen': never;
   'leave full screen': never;
   'session data send': {uid: string | null; data: string; escaped?: boolean};

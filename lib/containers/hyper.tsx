@@ -8,6 +8,7 @@ import type {HyperState, HyperProps, HyperDispatch} from '../../typings/hyper';
 import * as uiActions from '../actions/ui';
 import {getRegisteredKeys, getCommandHandler, shouldPreventDefault} from '../command-registry';
 import type Terms from '../components/terms';
+import {getBackgroundColor} from '../selectors';
 import {connect} from '../utils/plugins';
 
 import {HeaderContainer} from './header';
@@ -144,7 +145,7 @@ const mapStateToProps = (state: HyperState) => {
     uiFontFamily: state.ui.uiFontFamily,
     borderColor: state.ui.borderColor,
     activeSession: state.sessions.activeUid,
-    backgroundColor: state.ui.backgroundColor,
+    backgroundColor: getBackgroundColor(state),
     maximized: state.ui.maximized,
     fullScreen: state.ui.fullScreen,
     lastConfigUpdate: state.ui._lastUpdate

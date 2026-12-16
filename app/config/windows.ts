@@ -4,7 +4,8 @@ import Config from 'electron-store';
 
 export const defaults = {
   windowPosition: [50, 50] as [number, number],
-  windowSize: [540, 380] as [number, number]
+  windowSize: [540, 380] as [number, number],
+  sidebar: true
 };
 
 // local storage
@@ -15,6 +16,10 @@ export function get() {
   const size = cfg.get('windowSize', defaults.windowSize);
   return {position, size};
 }
+// Whether new windows start with the sidebar
+export const getSidebar = () => cfg.get('sidebar', defaults.sidebar);
+export const setSidebar = (visible: boolean) => cfg.set('sidebar', visible);
+
 export function recordState(win: BrowserWindow) {
   cfg.set('windowPosition', win.getPosition());
   cfg.set('windowSize', win.getSize());
