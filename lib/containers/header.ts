@@ -3,10 +3,11 @@ import {createSelector} from 'reselect';
 import type {HyperState, HyperDispatch, ITab} from '../../typings/hyper';
 import {closeTab, changeTab, maximize, openHamburgerMenu, unmaximize, minimize, close} from '../actions/header';
 import {requestTermGroup} from '../actions/term-groups';
-import {execCommand} from '../actions/ui';
+import {execCommand, openTabColorMenu} from '../actions/ui';
 import Header from '../components/header';
 import {getBackgroundColor, getRootGroups} from '../selectors';
 import {connect} from '../utils/plugins';
+import {getTabColor} from '../utils/tab-background';
 
 const isMac = /Mac/.test(navigator.userAgent);
 
@@ -14,9 +15,19 @@ const getSessions = ({sessions}: HyperState) => sessions.sessions;
 const getActiveRootGroup = ({termGroups}: HyperState) => termGroups.activeRootGroup;
 const getActiveSessions = ({termGroups}: HyperState) => termGroups.activeSessions;
 const getActivityMarkers = ({ui}: HyperState) => ui.activityMarkers;
+const getAllTermGroups = ({termGroups}: HyperState) => termGroups.termGroups;
+const getTabColors = ({ui}: HyperState) => ui.tabColors;
 const getTabs = createSelector(
-  [getSessions, getRootGroups, getActiveSessions, getActiveRootGroup, getActivityMarkers],
-  (sessions, rootGroups, activeSessions, activeRootGroup, activityMarkers) =>
+  [
+    getSessions,
+    getRootGroups,
+    getActiveSessions,
+    getActiveRootGroup,
+    getActivityMarkers,
+    getAllTermGroups,
+    getTabColors
+  ],
+  (sessions, rootGroups, activeSessions, activeRootGroup, activityMarkers, termGroups, tabColors) =>
     rootGroups.map((t): ITab => {
       const activeSessionUid = activeSessions[t.uid];
       const session = sessions[activeSessionUid];
@@ -24,7 +35,8 @@ const getTabs = createSelector(
         uid: t.uid,
         title: session.title,
         isActive: t.uid === activeRootGroup,
-        hasActivity: activityMarkers[session.uid]
+        hasActivity: activityMarkers[session.uid],
+        backgroundColor: getTabColor(termGroups, t.uid, tabColors)
       };
     })
 );
@@ -75,6 +87,10 @@ const mapDispatchToProps = (dispatch: HyperDispatch) => {
 
     close: () => {
       dispatch(close());
+    },
+
+    openTabColorMenu: (uid: string) => {
+      dispatch(openTabColorMenu(uid));
     },
 
     hideSidebar: () => {

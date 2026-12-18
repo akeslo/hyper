@@ -1,10 +1,21 @@
 import React, {useEffect, useRef} from 'react';
 
 import type {SidebarProps} from '../../typings/hyper';
+import {readableTextColor} from '../utils/tab-background';
 
 export const SIDEBAR_WIDTH = 180;
 
-const Sidebar = ({tabs, borderColor, isMac, onChange, onClose, onHide, defaultProfile, openNewTab}: SidebarProps) => {
+const Sidebar = ({
+  tabs,
+  borderColor,
+  isMac,
+  onChange,
+  onClose,
+  onHide,
+  onColorMenu,
+  defaultProfile,
+  openNewTab
+}: SidebarProps) => {
   const activeRef = useRef<HTMLLIElement>(null);
   const activeUid = tabs.find((tab) => tab.isActive)?.uid;
 
@@ -16,13 +27,21 @@ const Sidebar = ({tabs, borderColor, isMac, onChange, onClose, onHide, defaultPr
     <aside className="sidebar" style={{borderColor}}>
       {isMac && <div className="sidebar_titlebar" />}
       <ul className="sidebar_list" onDoubleClick={(e) => e.stopPropagation()}>
-        {tabs.map(({uid, title, isActive, hasActivity}) => (
+        {tabs.map(({uid, title, isActive, hasActivity, backgroundColor}) => (
           <li
             key={uid}
             ref={isActive ? activeRef : undefined}
             title={title || 'Shell'}
-            className={`sidebar_tab ${isActive ? 'sidebar_tabActive' : ''} ${hasActivity ? 'sidebar_tabActivity' : ''}`}
+            className={`sidebar_tab ${isActive ? 'sidebar_tabActive' : ''} ${hasActivity ? 'sidebar_tabActivity' : ''} ${
+              backgroundColor ? 'sidebar_tabColored' : ''
+            }`}
+            style={backgroundColor ? {backgroundColor, color: readableTextColor(backgroundColor)} : undefined}
             onClick={() => onChange(uid)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onColorMenu(uid);
+            }}
             onAuxClick={(e) => {
               if (e.button === 1) onClose(uid);
             }}
@@ -107,6 +126,26 @@ const Sidebar = ({tabs, borderColor, isMac, onChange, onClose, onHide, defaultPr
         .sidebar_tabActive:hover {
           color: #fff;
           background-color: rgba(255, 255, 255, 0.14);
+        }
+
+        /* A tab with its own color keeps it; the active one gets a ring */
+        .sidebar_tabColored {
+          opacity: 0.8;
+        }
+
+        .sidebar_tabColored:hover {
+          opacity: 1;
+        }
+
+        .sidebar_tabColored.sidebar_tabActive {
+          opacity: 1;
+          box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+          font-weight: 600;
+        }
+
+        .sidebar_tabColored.sidebar_tabActivity .sidebar_text::before {
+          content: '● ';
+          color: #50e3c2;
         }
 
         .sidebar_text {

@@ -23,13 +23,15 @@ import {
   UI_OPEN_SSH_URL,
   UI_CONTEXTMENU_OPEN,
   UI_COMMAND_EXEC,
-  UI_WINDOW_APPEARANCE
+  UI_WINDOW_APPEARANCE,
+  UI_TAB_COLORS
 } from '../../typings/constants/ui';
 import type {HyperState, HyperDispatch, HyperActions, ITermGroups} from '../../typings/hyper';
 import rpc from '../rpc';
 import {getRootGroups} from '../selectors';
 import {isExecutable} from '../utils/file';
 import notify from '../utils/notify';
+import {tabSessionUids} from '../utils/tab-background';
 import findBySession from '../utils/term-groups';
 
 import {requestSession, sendSessionData, setActiveSession} from './sessions';
@@ -301,6 +303,30 @@ export function setWindowAppearance(backgroundColor: string | null, sidebar: boo
     type: UI_WINDOW_APPEARANCE,
     backgroundColor,
     sidebar
+  };
+}
+
+export function setTabColors(tabColors: Record<string, string>): HyperActions {
+  return {
+    type: UI_TAB_COLORS,
+    tabColors
+  };
+}
+
+// color is null to go back to the window color
+export function setTabColor(rootUid: string | null, color: string | null) {
+  return (dispatch: HyperDispatch, getState: () => HyperState) => {
+    const {termGroups} = getState();
+    const uid = rootUid ?? termGroups.activeRootGroup;
+    if (uid) {
+      rpc.emit('set tab color', {uids: tabSessionUids(termGroups.termGroups, uid), color});
+    }
+  };
+}
+
+export function openTabColorMenu(rootUid: string) {
+  return (dispatch: HyperDispatch, getState: () => HyperState) => {
+    rpc.emit('tab color menu', {uids: tabSessionUids(getState().termGroups.termGroups, rootUid)});
   };
 }
 

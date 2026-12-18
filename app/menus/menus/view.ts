@@ -1,6 +1,6 @@
 import type {BrowserWindow, MenuItemConstructorOptions} from 'electron';
 
-import backgroundColorMenu from './background-color';
+import backgroundColorMenu, {tabColorMenu} from './background-color';
 
 const viewMenu = (
   commandKeys: Record<string, string>,
@@ -41,6 +41,7 @@ const viewMenu = (
         }
       },
       backgroundColorMenu(execCommand),
+      tabColorMenu(execCommand),
       {
         type: 'separator'
       },

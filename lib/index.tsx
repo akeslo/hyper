@@ -16,12 +16,13 @@ import * as uiActions from './actions/ui';
 import * as updaterActions from './actions/updater';
 import HyperContainer from './containers/hyper';
 import rpc from './rpc';
-import {getBackgroundColor} from './selectors';
+import {getBackgroundColor, getTabBackgrounds} from './selectors';
 import configureStore from './store/configure-store';
 import * as config from './utils/config';
 import {getBase64FileData} from './utils/file';
 import pickBackgroundColor from './utils/pick-background-color';
 import * as plugins from './utils/plugins';
+import {tabSessionUids} from './utils/tab-background';
 
 console.log('[renderer] index.tsx starting, platform:', process.platform);
 
@@ -39,7 +40,20 @@ Object.defineProperty(window, 'store', {get: () => store_});
 Object.defineProperty(window, 'rpc', {get: () => rpc});
 Object.defineProperty(window, 'config', {get: () => config});
 Object.defineProperty(window, 'plugins', {get: () => plugins});
-window.pickBackgroundColor = () => pickBackgroundColor(getBackgroundColor(store_.getState()));
+window.pickBackgroundColor = () =>
+  pickBackgroundColor(getBackgroundColor(store_.getState()), (color) => rpc.emit('set background color', color));
+// For the given sessions, or else the active tab
+window.pickTabColor = (uids) => {
+  const state = store_.getState();
+  const {termGroups, activeRootGroup} = state.termGroups;
+  if (!uids && !activeRootGroup) return;
+  const sessionUids = uids ?? tabSessionUids(termGroups, activeRootGroup!);
+  const rootUid = Object.keys(termGroups).find(
+    (uid) => !termGroups[uid].parentUid && tabSessionUids(termGroups, uid).includes(sessionUids[0])
+  );
+  const current = (rootUid && getTabBackgrounds(state)[rootUid]) || getBackgroundColor(state);
+  pickBackgroundColor(current, (color) => rpc.emit('set tab color', {uids: sessionUids, color}));
+};
 
 const fetchFileData = (configData: configOptions) => {
   const configInfo: configOptions = {...configData, bellSound: null};
@@ -243,6 +257,14 @@ rpc.on('enter full screen', () => {
 
 rpc.on('window appearance', ({backgroundColor, sidebar}) => {
   store_.dispatch(uiActions.setWindowAppearance(backgroundColor, sidebar));
+});
+
+rpc.on('tab colors', (tabColors) => {
+  store_.dispatch(uiActions.setTabColors(tabColors));
+});
+
+rpc.on('apply tab color', ({color}) => {
+  store_.dispatch(uiActions.setTabColor(null, color));
 });
 
 rpc.on('leave full screen', () => {

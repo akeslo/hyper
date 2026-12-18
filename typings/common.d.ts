@@ -53,6 +53,8 @@ export type MainEvents = {
   'quit and install': never;
   resize: {uid: string; cols: number; rows: number};
   'set background color': string;
+  'set tab color': {uids: string[]; color: string | null};
+  'tab color menu': {uids: string[]};
   unmaximize: never;
 };
 
@@ -105,6 +107,10 @@ export type RendererEvents = {
   move: {bounds: {x: number; y: number}};
   // backgroundColor is null when the window uses the configured one
   'window appearance': {backgroundColor: string | null; sidebar: boolean};
+  // Colors by session uid
+  'tab colors': Record<string, string>;
+  // For the active tab. color is null to go back to the window color
+  'apply tab color': {color: string | null};
   'enter full screen': never;
   'leave full screen': never;
   'session data send': {uid: string | null; data: string; escaped?: boolean};

@@ -158,6 +158,7 @@ const Header = forwardRef<HTMLElement, HeaderProps>((props, ref) => {
           onChange={onChangeIntent}
           onClose={props.onCloseTab}
           onHide={props.hideSidebar}
+          onColorMenu={props.openTabColorMenu}
           defaultProfile={props.defaultProfile}
           openNewTab={props.openNewTab}
         />

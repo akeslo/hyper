@@ -2,7 +2,7 @@ import type {MenuItemConstructorOptions, BrowserWindow} from 'electron';
 
 import {execCommand} from '../commands';
 import {getProfiles} from '../config';
-import backgroundColorMenu from '../menus/menus/background-color';
+import backgroundColorMenu, {tabColorMenu} from '../menus/menus/background-color';
 import editMenu from '../menus/menus/edit';
 import shellMenu from '../menus/menus/shell';
 import {getDecoratedKeymaps} from '../plugins';
@@ -36,7 +36,7 @@ const contextMenuTemplate = (
   ).submenu as MenuItemConstructorOptions[];
   const _edit = editMenu(commandKeys, execCommand).submenu.filter(filterCutCopy.bind(null, selection));
   return _edit
-    .concat(separator, _shell, separator, backgroundColorMenu(execCommand))
+    .concat(separator, _shell, separator, tabColorMenu(execCommand), backgroundColorMenu(execCommand))
     .filter((menuItem) => !Object.prototype.hasOwnProperty.call(menuItem, 'enabled') || menuItem.enabled);
 };
 

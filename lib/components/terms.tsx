@@ -90,7 +90,7 @@ export default class Terms extends React.Component<React.PropsWithChildren<Terms
             activeSession: this.props.activeSession,
             sessions: this.props.sessions,
             scrollback: this.props.scrollback,
-            backgroundColor: this.props.backgroundColor,
+            backgroundColor: this.props.tabBackgrounds[uid] || this.props.backgroundColor,
             foregroundColor: this.props.foregroundColor,
             borderColor: this.props.borderColor,
             selectionColor: this.props.selectionColor,
@@ -131,7 +131,12 @@ export default class Terms extends React.Component<React.PropsWithChildren<Terms
           });
 
           return (
-            <div key={`d${uid}`} className={`terms_termGroup ${isActive ? 'terms_termGroupActive' : ''}`}>
+            <div
+              key={`d${uid}`}
+              className={`terms_termGroup ${isActive ? 'terms_termGroupActive' : ''}`}
+              // So that the padding around the terminal has the tab color too
+              style={{backgroundColor: this.props.tabBackgrounds[uid]}}
+            >
               <TermGroup key={uid} ref_={this.onRef} {...props} />
             </div>
           );
