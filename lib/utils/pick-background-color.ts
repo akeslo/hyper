@@ -1,7 +1,5 @@
-import rpc from '../rpc';
-
 // Called by the main process, with a user gesture (see app/commands.ts)
-export default function pickBackgroundColor(current: string) {
+export default function pickBackgroundColor(current: string, onPick: (color: string) => void) {
   document.getElementById('background-color-picker')?.remove();
 
   const input = document.createElement('input');
@@ -15,7 +13,7 @@ export default function pickBackgroundColor(current: string) {
   input.style.cssText = 'position: fixed; top: 34px; left: 50%; width: 1px; height: 1px; opacity: 0; border: 0;';
 
   input.addEventListener('input', () => {
-    rpc.emit('set background color', input.value);
+    onPick(input.value);
   });
   input.addEventListener('change', () => {
     input.remove();

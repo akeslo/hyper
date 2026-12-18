@@ -150,9 +150,20 @@ const commands: Record<string, (focusedWindow?: BrowserWindow) => void> = {
   }
 };
 
+commands['tab:backgroundColor:reset'] = (focusedWindow) => {
+  focusedWindow?.rpc.emit('apply tab color', {color: null});
+};
+commands['tab:backgroundColor:custom'] = (focusedWindow) => {
+  // See window:backgroundColor:custom
+  void focusedWindow?.webContents.executeJavaScript('window.pickTabColor()', true);
+};
+
 backgroundPresets.forEach(({name, color}) => {
   commands[`window:backgroundColor:${name.toLowerCase()}`] = (focusedWindow) => {
     focusedWindow?.setBackgroundOverride(color);
+  };
+  commands[`tab:backgroundColor:${name.toLowerCase()}`] = (focusedWindow) => {
+    focusedWindow?.rpc.emit('apply tab color', {color});
   };
 });
 

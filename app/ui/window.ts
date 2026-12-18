@@ -17,6 +17,7 @@ import {execCommand} from '../commands';
 import {getDefaultProfile} from '../config';
 import {icon, homeDirectory} from '../config/paths';
 import {getSidebar, setSidebar} from '../config/windows';
+import {colorSubmenu} from '../menus/menus/background-color';
 import fetchNotifications from '../notifications';
 import notify from '../notify';
 import {decorateSessionOptions, decorateSessionClass} from '../plugins';
@@ -108,6 +109,35 @@ export function newWindow(
     window.setBackgroundOverride(color);
   });
 
+  // Tab colors, by session: a tab has the color of its panes
+  const tabColors = new Map<string, string>();
+  const emitTabColors = () => {
+    rpc.emit('tab colors', Object.fromEntries(tabColors));
+  };
+  const setTabColor = (uids: string[], color: string | null) => {
+    uids.forEach((uid) => {
+      if (color) {
+        tabColors.set(uid, color);
+      } else {
+        tabColors.delete(uid);
+      }
+    });
+    emitTabColors();
+  };
+  rpc.on('set tab color', ({uids, color}) => {
+    setTabColor(uids, color);
+  });
+  rpc.on('tab color menu', ({uids}) => {
+    const submenu = colorSubmenu(
+      (color) => setTabColor(uids, color ?? null),
+      () => {
+        // See window:backgroundColor:custom in app/commands.ts
+        void window.webContents.executeJavaScript(`window.pickTabColor(${JSON.stringify(uids)})`, true);
+      }
+    );
+    Menu.buildFromTemplate([{label: 'Tab Color', enabled: false}, ...submenu]).popup({window});
+  });
+
   // config changes
   const cfgUnsubscribe = app.config.subscribe(() => {
     const cfg_ = app.plugins.getDecoratedConfig(profileName);
@@ -131,6 +161,7 @@ export function newWindow(
 
     // Before any session is added, so that terminals start at the right size
     updateAppearance();
+    emitTabColors();
 
     if (rendererCrashed) {
       rendererCrashed = false;
@@ -255,6 +286,12 @@ export function newWindow(
       profile: options.profile
     };
     sessionInfos.set(options.uid, info);
+    // A new pane takes the color of the tab it splits
+    const splitColor = options.splitDirection && options.activeUid && tabColors.get(options.activeUid);
+    if (splitColor) {
+      tabColors.set(options.uid, splitColor);
+      emitTabColors();
+    }
     rpc.emit('session add', info);
 
     session.on('data', (data: string) => {
@@ -271,6 +308,7 @@ export function newWindow(
       sessions.delete(options.uid);
       sessionInfos.delete(options.uid);
       sessionsToRestore.delete(options.uid);
+      tabColors.delete(options.uid);
     });
   });
 

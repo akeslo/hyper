@@ -9,6 +9,7 @@ declare global {
     rpc: Client;
     focusActiveTerm: (uid?: string) => void;
     pickBackgroundColor: () => void;
+    pickTabColor: (uids?: string[]) => void;
     profileName: string;
   }
 
@@ -102,6 +103,8 @@ export type uiState = Immutable<{
   showHamburgerMenu: boolean | '';
   showWindowControls: boolean | 'left' | '';
   sidebar: boolean;
+  // By session uid
+  tabColors: Record<string, string>;
   termCSS: string;
   uiFontFamily: string;
   updateCanInstall: null | boolean;
@@ -242,6 +245,8 @@ export type ITab = {
   title: string;
   isActive: boolean;
   hasActivity: boolean;
+  // Only when the tab has its own
+  backgroundColor?: string;
 };
 
 export type TabsProps = {
@@ -263,6 +268,7 @@ export type SidebarProps = Pick<
 > & {
   isMac: boolean;
   onHide: () => void;
+  onColorMenu: (uid: string) => void;
 };
 
 export type NotificationProps = {
