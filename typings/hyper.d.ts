@@ -10,6 +10,8 @@ declare global {
     focusActiveTerm: (uid?: string) => void;
     pickBackgroundColor: () => void;
     pickTabColor: (uids?: string[]) => void;
+    pickWindowForeground: () => void;
+    pickTabForeground: (uids?: string[]) => void;
     profileName: string;
   }
 
@@ -105,6 +107,9 @@ export type uiState = Immutable<{
   sidebar: boolean;
   // By session uid
   tabColors: Record<string, string>;
+  // Text color schemes: the window one, and those of tabs by session uid
+  windowForegroundScheme: string | null;
+  tabForegroundSchemes: Record<string, string>;
   termCSS: string;
   uiFontFamily: string;
   updateCanInstall: null | boolean;
@@ -247,6 +252,8 @@ export type ITab = {
   hasActivity: boolean;
   // Only when the tab has its own
   backgroundColor?: string;
+  // Only when the tab has a background and a text color of its own
+  foregroundColor?: string;
 };
 
 export type TabsProps = {

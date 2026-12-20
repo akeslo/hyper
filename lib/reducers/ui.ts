@@ -23,7 +23,8 @@ import {
   UI_ENTER_FULLSCREEN,
   UI_LEAVE_FULLSCREEN,
   UI_WINDOW_APPEARANCE,
-  UI_TAB_COLORS
+  UI_TAB_COLORS,
+  UI_FOREGROUND_SCHEMES
 } from '../../typings/constants/ui';
 import {UPDATE_AVAILABLE} from '../../typings/constants/updater';
 import type {uiState, Mutable, IUiReducer} from '../../typings/hyper';
@@ -96,6 +97,8 @@ const initial: uiState = Immutable<Mutable<uiState>>({
   backgroundColorOverride: null,
   sidebar: true,
   tabColors: {},
+  windowForegroundScheme: null,
+  tabForegroundSchemes: {},
   maximized: false,
   updateVersion: null,
   updateNotes: null,
@@ -466,6 +469,10 @@ const reducer: IUiReducer = (state = initial, action) => {
 
     case UI_TAB_COLORS:
       state_ = state.set('tabColors', action.tabColors);
+      break;
+
+    case UI_FOREGROUND_SCHEMES:
+      state_ = state.merge({windowForegroundScheme: action.window, tabForegroundSchemes: action.tabs});
       break;
   }
 

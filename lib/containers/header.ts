@@ -5,7 +5,7 @@ import {closeTab, changeTab, maximize, openHamburgerMenu, unmaximize, minimize, 
 import {requestTermGroup} from '../actions/term-groups';
 import {execCommand, openTabColorMenu} from '../actions/ui';
 import Header from '../components/header';
-import {getBackgroundColor, getRootGroups} from '../selectors';
+import {getBackgroundColor, getRootGroups, getTabForegrounds} from '../selectors';
 import {connect} from '../utils/plugins';
 import {getTabColor} from '../utils/tab-background';
 
@@ -25,18 +25,22 @@ const getTabs = createSelector(
     getActiveRootGroup,
     getActivityMarkers,
     getAllTermGroups,
-    getTabColors
+    getTabColors,
+    getTabForegrounds
   ],
-  (sessions, rootGroups, activeSessions, activeRootGroup, activityMarkers, termGroups, tabColors) =>
+  (sessions, rootGroups, activeSessions, activeRootGroup, activityMarkers, termGroups, tabColors, tabForegrounds) =>
     rootGroups.map((t): ITab => {
       const activeSessionUid = activeSessions[t.uid];
       const session = sessions[activeSessionUid];
+      const backgroundColor = getTabColor(termGroups, t.uid, tabColors);
       return {
         uid: t.uid,
         title: session.title,
         isActive: t.uid === activeRootGroup,
         hasActivity: activityMarkers[session.uid],
-        backgroundColor: getTabColor(termGroups, t.uid, tabColors)
+        backgroundColor,
+        // The sidebar entry shows the tab text color only on the tab background
+        foregroundColor: backgroundColor ? tabForegrounds[t.uid]?.foregroundColor : undefined
       };
     })
 );

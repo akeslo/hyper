@@ -27,7 +27,7 @@ const Sidebar = ({
     <aside className="sidebar" style={{borderColor}}>
       {isMac && <div className="sidebar_titlebar" />}
       <ul className="sidebar_list" onDoubleClick={(e) => e.stopPropagation()}>
-        {tabs.map(({uid, title, isActive, hasActivity, backgroundColor}) => (
+        {tabs.map(({uid, title, isActive, hasActivity, backgroundColor, foregroundColor}) => (
           <li
             key={uid}
             ref={isActive ? activeRef : undefined}
@@ -35,7 +35,11 @@ const Sidebar = ({
             className={`sidebar_tab ${isActive ? 'sidebar_tabActive' : ''} ${hasActivity ? 'sidebar_tabActivity' : ''} ${
               backgroundColor ? 'sidebar_tabColored' : ''
             }`}
-            style={backgroundColor ? {backgroundColor, color: readableTextColor(backgroundColor)} : undefined}
+            style={
+              backgroundColor
+                ? {backgroundColor, color: foregroundColor ?? readableTextColor(backgroundColor)}
+                : undefined
+            }
             onClick={() => onChange(uid)}
             onContextMenu={(e) => {
               e.preventDefault();
