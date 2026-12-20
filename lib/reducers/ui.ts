@@ -23,8 +23,7 @@ import {
   UI_ENTER_FULLSCREEN,
   UI_LEAVE_FULLSCREEN,
   UI_WINDOW_APPEARANCE,
-  UI_TAB_COLORS,
-  UI_FOREGROUND_SCHEMES
+  UI_THEMES
 } from '../../typings/constants/ui';
 import {UPDATE_AVAILABLE} from '../../typings/constants/updater';
 import type {uiState, Mutable, IUiReducer} from '../../typings/hyper';
@@ -96,9 +95,8 @@ const initial: uiState = Immutable<Mutable<uiState>>({
   backgroundColor: '#000',
   backgroundColorOverride: null,
   sidebar: true,
-  tabColors: {},
-  windowForegroundScheme: null,
-  tabForegroundSchemes: {},
+  themeAssignments: {global: null, window: null, tabs: {}, panes: {}},
+  themes: {},
   maximized: false,
   updateVersion: null,
   updateNotes: null,
@@ -241,6 +239,10 @@ const reducer: IUiReducer = (state = initial, action) => {
 
             if (typeof config.copyOnSelect !== 'undefined' && config.copyOnSelect !== null) {
               ret.copyOnSelect = config.copyOnSelect;
+            }
+
+            if (JSON.stringify(state.themes) !== JSON.stringify(config.themes || {})) {
+              ret.themes = config.themes || {};
             }
 
             if (config.colors) {
@@ -467,12 +469,8 @@ const reducer: IUiReducer = (state = initial, action) => {
       state_ = state.merge({backgroundColorOverride: action.backgroundColor, sidebar: action.sidebar});
       break;
 
-    case UI_TAB_COLORS:
-      state_ = state.set('tabColors', action.tabColors);
-      break;
-
-    case UI_FOREGROUND_SCHEMES:
-      state_ = state.merge({windowForegroundScheme: action.window, tabForegroundSchemes: action.tabs});
+    case UI_THEMES:
+      state_ = state.set('themeAssignments', action.assignments);
       break;
   }
 

@@ -40,14 +40,39 @@ function Tab(props: TabProps) {
           isFirst && isActive ? 'tab_firstActive' : ''
         } ${hasActivity ? 'tab_hasActivity' : ''}`}
         ref={ref}
+        onContextMenu={
+          props.onMenu
+            ? (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                props.onMenu!();
+              }
+            : undefined
+        }
       >
         {props.customChildrenBefore}
+        {props.paneCount && props.paneCount > 1 ? (
+          <button
+            className="tab_panes"
+            title={`${props.paneCount} panes: click to list them and set their themes`}
+            onClick={(e) => {
+              e.stopPropagation();
+              props.onMenu?.();
+            }}
+          >
+            ⊞ {props.paneCount}
+          </button>
+        ) : null}
         <span
           className={`tab_text ${isLast ? 'tab_textLast' : ''} ${isActive ? 'tab_textActive' : ''}`}
           onClick={handleClick}
           onMouseUp={handleMouseUp}
         >
-          <span title={props.text} className="tab_textInner">
+          <span
+            title={props.text}
+            className="tab_textInner"
+            style={props.paneCount && props.paneCount > 1 ? {left: 44} : undefined}
+          >
             {props.text}
           </span>
         </span>
@@ -157,6 +182,28 @@ function Tab(props: TabProps) {
           opacity: 1;
           transform: none;
           pointer-events: all;
+        }
+
+        .tab_panes {
+          position: absolute;
+          left: 6px;
+          top: 9px;
+          z-index: 1;
+          height: 16px;
+          padding: 0 4px;
+          border: 1px solid currentColor;
+          border-radius: 4px;
+          background: transparent;
+          color: inherit;
+          font: inherit;
+          font-size: 10px;
+          line-height: 14px;
+          opacity: 0.7;
+          cursor: pointer;
+        }
+
+        .tab_panes:hover {
+          opacity: 1;
         }
 
         .tab_shape {

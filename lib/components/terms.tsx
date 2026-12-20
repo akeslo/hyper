@@ -84,23 +84,24 @@ export default class Terms extends React.Component<React.PropsWithChildren<Terms
         {this.props.termGroups.map((termGroup) => {
           const {uid} = termGroup;
           const isActive = uid === this.props.activeRootGroup;
-          // A text color scheme replaces the config colors
-          const foreground = this.props.tabForegrounds[uid];
+          // The panes have their themes; the config colors are for those without
+          const tabTheme = this.props.tabThemes[uid];
           const props = getTermGroupProps(uid, this.props, {
             termGroup,
             terms: this.terms,
             activeSession: this.props.activeSession,
             sessions: this.props.sessions,
             scrollback: this.props.scrollback,
-            backgroundColor: this.props.tabBackgrounds[uid] || this.props.backgroundColor,
-            foregroundColor: foreground?.foregroundColor ?? this.props.foregroundColor,
+            backgroundColor: this.props.backgroundColor,
+            foregroundColor: this.props.foregroundColor,
             borderColor: this.props.borderColor,
-            selectionColor: foreground?.selectionColor ?? this.props.selectionColor,
-            colors: foreground ? (foreground.colors as TermsProps['colors']) : this.props.colors,
+            selectionColor: this.props.selectionColor,
+            colors: this.props.colors,
             cursorShape: this.props.cursorShape,
             cursorBlink: this.props.cursorBlink,
-            cursorColor: foreground?.cursorColor ?? this.props.cursorColor,
-            cursorAccentColor: foreground?.cursorAccentColor ?? this.props.cursorAccentColor,
+            cursorColor: this.props.cursorColor,
+            cursorAccentColor: this.props.cursorAccentColor,
+            paneThemes: this.props.paneThemes,
             fontSize: this.props.fontSize,
             fontFamily: this.props.fontFamily,
             uiFontFamily: this.props.uiFontFamily,
@@ -136,8 +137,8 @@ export default class Terms extends React.Component<React.PropsWithChildren<Terms
             <div
               key={`d${uid}`}
               className={`terms_termGroup ${isActive ? 'terms_termGroupActive' : ''}`}
-              // So that the padding around the terminal has the tab color too
-              style={{backgroundColor: this.props.tabBackgrounds[uid]}}
+              // So that the space around the terminals has the tab color too
+              style={{backgroundColor: tabTheme?.backgroundColor}}
             >
               <TermGroup key={uid} ref_={this.onRef} {...props} />
             </div>

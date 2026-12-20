@@ -3,7 +3,7 @@ import {isAbsolute, normalize, sep} from 'path';
 import {URL, fileURLToPath} from 'url';
 
 import {app, BrowserWindow, shell, Menu} from 'electron';
-import type {BrowserWindowConstructorOptions} from 'electron';
+import type {BrowserWindowConstructorOptions, MenuItemConstructorOptions} from 'electron';
 
 import {enable as remoteEnable} from '@electron/remote/main';
 import isDev from 'electron-is-dev';
@@ -16,9 +16,8 @@ import type {configOptions} from '../../typings/config';
 import {execCommand} from '../commands';
 import {getDefaultProfile} from '../config';
 import {icon, homeDirectory} from '../config/paths';
-import {getSidebar, setSidebar} from '../config/windows';
-import {colorSubmenu} from '../menus/menus/background-color';
-import {schemeSubmenu} from '../menus/menus/foreground-scheme';
+import {getGlobalTheme, getSidebar, setGlobalTheme, setSidebar} from '../config/windows';
+import {themeItems} from '../menus/menus/theme';
 import fetchNotifications from '../notifications';
 import notify from '../notify';
 import {decorateSessionOptions, decorateSessionClass} from '../plugins';
@@ -27,6 +26,8 @@ import Session from '../session';
 import updater from '../updater';
 import CrashGuard from '../utils/crash-guard';
 import {setRendererType, unsetRendererType} from '../utils/renderer-utils';
+import {applyThemeChange, themeBackground, WindowThemes} from '../utils/themes';
+import type {ThemeChange, ThemeLevel} from '../utils/themes';
 import toElectronBackgroundColor from '../utils/to-electron-background-color';
 import {applyBackgroundOverride} from '../utils/window-background';
 
@@ -87,96 +88,101 @@ export function newWindow(
   let rendererCrashed = false;
 
   // Kept here and not in the renderer, so that they outlive a reload or a crash
-  let backgroundOverride: string | undefined;
   let sidebar = getSidebar();
+  const themes = new WindowThemes();
+  const globalTheme = () => getGlobalTheme() ?? app.plugins.getDecoratedConfig(profileName).theme ?? undefined;
 
   const updateAppearance = () => {
     const cfg_ = app.plugins.getDecoratedConfig(profileName);
-    const backgroundColor = applyBackgroundOverride(cfg_.backgroundColor || '#000', backgroundOverride);
+    const override = themeBackground(themes.window ?? globalTheme(), cfg_.themes);
+    const backgroundColor = applyBackgroundOverride(cfg_.backgroundColor || '#000', override);
     window.setBackgroundColor(toElectronBackgroundColor(backgroundColor));
-    rpc.emit('window appearance', {backgroundColor: backgroundOverride ? backgroundColor : null, sidebar});
+    rpc.emit('window appearance', {backgroundColor: override ? backgroundColor : null, sidebar});
   };
 
-  window.setBackgroundOverride = (color) => {
-    backgroundOverride = color;
-    updateAppearance();
+  const emitThemes = () => {
+    rpc.emit('themes', themes.toJSON(globalTheme()));
   };
+  window.refreshThemes = () => {
+    updateAppearance();
+    emitThemes();
+  };
+
   window.toggleSidebar = () => {
     sidebar = !sidebar;
     setSidebar(sidebar);
     updateAppearance();
   };
-  rpc.on('set background color', (color) => {
-    window.setBackgroundOverride(color);
+
+  // Theme changes. Tabs and panes are given by their sessions; without them,
+  // the renderer is asked for those of the active tab or pane.
+  const setTheme = (level: ThemeLevel, uids: string[], change: ThemeChange) => {
+    if (level === 'global') {
+      const configTheme = app.plugins.getDecoratedConfig(profileName).theme;
+      setGlobalTheme(applyThemeChange(getGlobalTheme(), configTheme, change));
+      BrowserWindow.getAllWindows().forEach((win) => win.refreshThemes?.());
+      return;
+    }
+    themes.set(
+      level,
+      uids,
+      applyThemeChange(themes.get(level, uids), themes.inherited(level, uids, globalTheme()), change)
+    );
+    window.refreshThemes();
+  };
+  window.applyTheme = (level, change) => {
+    if (level === 'tab' || level === 'pane') {
+      rpc.emit('apply theme', {level, change});
+    } else {
+      setTheme(level, [], change);
+    }
+  };
+  window.pickThemeColor = (level, kind, uids) => {
+    // Chromium only opens a color picker on a user gesture, which a menu click
+    // is not to the renderer. The second argument makes it count as one.
+    void window.webContents.executeJavaScript(
+      `window.pickThemeColor(${JSON.stringify({level, kind, uids: uids ?? null})})`,
+      true
+    );
+  };
+  rpc.on('set theme', ({level, uids, change}) => {
+    setTheme(level, uids, change);
   });
 
-  // Tab colors, by session: a tab has the color of its panes
-  const tabColors = new Map<string, string>();
-  const emitTabColors = () => {
-    rpc.emit('tab colors', Object.fromEntries(tabColors));
-  };
-  const setTabColor = (uids: string[], color: string | null) => {
-    uids.forEach((uid) => {
-      if (color) {
-        tabColors.set(uid, color);
-      } else {
-        tabColors.delete(uid);
-      }
+  // The menu of a tab (in the sidebar or the tab bar), with one submenu per
+  // pane when it has splits
+  const levelItems = (level: 'tab' | 'pane', uids: string[]) =>
+    themeItems({
+      level,
+      current: {ref: themes.get(level, uids)},
+      choose: (change) => setTheme(level, uids, change),
+      custom: (kind) => window.pickThemeColor(level, kind, uids)
     });
-    emitTabColors();
-  };
-  rpc.on('set tab color', ({uids, color}) => {
-    setTabColor(uids, color);
+  rpc.on('tab menu', ({uids, panes}) => {
+    const template: MenuItemConstructorOptions[] = [{label: 'Tab Theme', enabled: false}, ...levelItems('tab', uids)];
+    if (panes.length > 1) {
+      template.push(
+        {type: 'separator'},
+        {label: 'Panes', enabled: false},
+        ...panes.map(
+          ({uid, title}): MenuItemConstructorOptions => ({
+            label: title || 'Shell',
+            submenu: [
+              {label: 'Focus', click: () => rpc.emit('focus pane', {uid})},
+              {type: 'separator'},
+              ...levelItems('pane', [uid])
+            ]
+          })
+        )
+      );
+    }
+    Menu.buildFromTemplate(template).popup({window});
   });
-  rpc.on('tab color menu', ({uids}) => {
-    const submenu = colorSubmenu(
-      (color) => setTabColor(uids, color ?? null),
-      () => {
-        // See window:backgroundColor:custom in app/commands.ts
-        void window.webContents.executeJavaScript(`window.pickTabColor(${JSON.stringify(uids)})`, true);
-      }
-    );
-    const textSubmenu = schemeSubmenu(
-      (scheme) => setTabForeground(uids, scheme ?? null),
-      () => {
-        // See window:backgroundColor:custom in app/commands.ts
-        void window.webContents.executeJavaScript(`window.pickTabForeground(${JSON.stringify(uids)})`, true);
-      }
-    );
+  rpc.on('pane menu', ({uid, title}) => {
     Menu.buildFromTemplate([
-      {label: 'Tab Color', enabled: false},
-      ...submenu,
-      {type: 'separator'},
-      {label: 'Text Color', submenu: textSubmenu}
+      {label: `Pane Theme: ${title || 'Shell'}`, enabled: false},
+      ...levelItems('pane', [uid])
     ]).popup({window});
-  });
-
-  // Text color schemes: one for the window, and by session for tabs, like the
-  // background colors. A scheme is a preset id or a custom #rrggbb.
-  let foregroundOverride: string | undefined;
-  const tabForegrounds = new Map<string, string>();
-  const emitForegroundSchemes = () => {
-    rpc.emit('foreground schemes', {window: foregroundOverride ?? null, tabs: Object.fromEntries(tabForegrounds)});
-  };
-  const setTabForeground = (uids: string[], scheme: string | null) => {
-    uids.forEach((uid) => {
-      if (scheme) {
-        tabForegrounds.set(uid, scheme);
-      } else {
-        tabForegrounds.delete(uid);
-      }
-    });
-    emitForegroundSchemes();
-  };
-  window.setForegroundOverride = (scheme) => {
-    foregroundOverride = scheme;
-    emitForegroundSchemes();
-  };
-  rpc.on('set window foreground', (scheme) => {
-    window.setForegroundOverride(scheme ?? undefined);
-  });
-  rpc.on('set tab foreground', ({uids, scheme}) => {
-    setTabForeground(uids, scheme);
   });
 
   // config changes
@@ -191,8 +197,8 @@ export function newWindow(
       notify('Shell configuration changed!', 'Open a new tab or window to start using the new shell');
     }
 
-    // update background color if necessary
-    updateAppearance();
+    // update background color and themes if necessary
+    window.refreshThemes();
 
     cfg = cfg_;
   });
@@ -201,9 +207,7 @@ export function newWindow(
     console.log('[window] received init from renderer');
 
     // Before any session is added, so that terminals start at the right size
-    updateAppearance();
-    emitTabColors();
-    emitForegroundSchemes();
+    window.refreshThemes();
 
     if (rendererCrashed) {
       rendererCrashed = false;
@@ -328,16 +332,10 @@ export function newWindow(
       profile: options.profile
     };
     sessionInfos.set(options.uid, info);
-    // A new pane takes the color of the tab it splits
-    const splitColor = options.splitDirection && options.activeUid && tabColors.get(options.activeUid);
-    if (splitColor) {
-      tabColors.set(options.uid, splitColor);
-      emitTabColors();
-    }
-    const splitForeground = options.splitDirection && options.activeUid && tabForegrounds.get(options.activeUid);
-    if (splitForeground) {
-      tabForegrounds.set(options.uid, splitForeground);
-      emitForegroundSchemes();
+    // A new pane is part of the tab it splits, and has its theme
+    if (options.splitDirection && options.activeUid) {
+      themes.split(options.uid, options.activeUid);
+      emitThemes();
     }
     rpc.emit('session add', info);
 
@@ -355,8 +353,7 @@ export function newWindow(
       sessions.delete(options.uid);
       sessionInfos.delete(options.uid);
       sessionsToRestore.delete(options.uid);
-      tabColors.delete(options.uid);
-      tabForegrounds.delete(options.uid);
+      themes.remove(options.uid);
     });
   });
 

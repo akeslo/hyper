@@ -9,7 +9,7 @@ import {
 } from '../actions/sessions';
 import {openContextMenu} from '../actions/ui';
 import Terms from '../components/terms';
-import {getBackgroundColor, getRootGroups, getTabBackgrounds, getTabForegrounds} from '../selectors';
+import {getBackgroundColor, getPaneThemes, getRootGroups, getTabThemes} from '../selectors';
 import {connect} from '../utils/plugins';
 
 const mapStateToProps = (state: HyperState) => {
@@ -42,8 +42,8 @@ const mapStateToProps = (state: HyperState) => {
     colors: state.ui.colors,
     foregroundColor: state.ui.foregroundColor,
     backgroundColor: getBackgroundColor(state),
-    tabBackgrounds: getTabBackgrounds(state),
-    tabForegrounds: getTabForegrounds(state),
+    tabThemes: getTabThemes(state),
+    paneThemes: getPaneThemes(state),
     sidebar: state.ui.sidebar,
     bell: state.ui.bell,
     bellSoundURL: state.ui.bellSoundURL,

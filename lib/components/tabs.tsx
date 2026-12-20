@@ -63,7 +63,9 @@ const Tabs = forwardRef<HTMLElement, TabsProps>((props, ref) => {
                 hasActivity,
                 onSelect: onChange.bind(null, uid),
                 onClose: onClose.bind(null, uid),
-                lastFocused: undefined as Date | undefined
+                lastFocused: undefined as Date | undefined,
+                paneCount: tab.panes?.length,
+                onMenu: props.onTabMenu ? () => props.onTabMenu!(uid) : undefined
               });
               if (shouldFocusCounter.index === i) {
                 tabProps.lastFocused = shouldFocusCounter.when;

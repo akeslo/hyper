@@ -2,7 +2,7 @@ import type {ExecFileOptions, ExecOptions} from 'child_process';
 
 import type {IpcMain, IpcRenderer} from 'electron';
 
-import type {configOptions} from './config';
+import type {configOptions, ThemeAssignments, ThemeChange, ThemeLevel} from './config';
 
 export type Session = {
   uid: string;
@@ -52,11 +52,14 @@ export type MainEvents = {
   'open hamburger menu': {x: number; y: number};
   'quit and install': never;
   resize: {uid: string; cols: number; rows: number};
-  'set background color': string;
-  'set tab color': {uids: string[]; color: string | null};
-  'tab color menu': {uids: string[]};
-  'set window foreground': string | null;
-  'set tab foreground': {uids: string[]; scheme: string | null};
+  'set theme': {
+    level: ThemeLevel;
+    uids: string[];
+    change: ThemeChange;
+  };
+  // uids: the sessions of the tab
+  'tab menu': {uids: string[]; panes: {uid: string; title: string}[]};
+  'pane menu': {uid: string; title: string};
   unmaximize: never;
 };
 
@@ -109,14 +112,11 @@ export type RendererEvents = {
   move: {bounds: {x: number; y: number}};
   // backgroundColor is null when the window uses the configured one
   'window appearance': {backgroundColor: string | null; sidebar: boolean};
-  // Colors by session uid
-  'tab colors': Record<string, string>;
-  // For the active tab. color is null to go back to the window color
-  'apply tab color': {color: string | null};
-  // Text color schemes: the window one (null for the config colors) and those of tabs, by session uid
-  'foreground schemes': {window: string | null; tabs: Record<string, string>};
-  // For the active tab. scheme is null to go back to the window one
-  'apply tab foreground': {scheme: string | null};
+  // What each level is set to; tabs and panes by session uid
+  themes: ThemeAssignments;
+  // For the active tab or pane
+  'apply theme': {level: 'tab' | 'pane'; change: ThemeChange};
+  'focus pane': {uid: string};
   'enter full screen': never;
   'leave full screen': never;
   'session data send': {uid: string | null; data: string; escaped?: boolean};

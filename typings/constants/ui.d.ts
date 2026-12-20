@@ -23,8 +23,7 @@ export const UI_LEAVE_FULLSCREEN = 'UI_LEAVE_FULLSCREEN';
 export const UI_CONTEXTMENU_OPEN = 'UI_CONTEXTMENU_OPEN';
 export const UI_COMMAND_EXEC = 'UI_COMMAND_EXEC';
 export const UI_WINDOW_APPEARANCE = 'UI_WINDOW_APPEARANCE';
-export const UI_TAB_COLORS = 'UI_TAB_COLORS';
-export const UI_FOREGROUND_SCHEMES = 'UI_FOREGROUND_SCHEMES';
+export const UI_THEMES = 'UI_THEMES';
 
 export interface UIFontSizeSetAction {
   type: typeof UI_FONT_SIZE_SET;
@@ -107,14 +106,9 @@ export interface UIWindowAppearanceAction {
   backgroundColor: string | null;
   sidebar: boolean;
 }
-export interface UITabColorsAction {
-  type: typeof UI_TAB_COLORS;
-  tabColors: Record<string, string>;
-}
-export interface UIForegroundSchemesAction {
-  type: typeof UI_FOREGROUND_SCHEMES;
-  window: string | null;
-  tabs: Record<string, string>;
+export interface UIThemesAction {
+  type: typeof UI_THEMES;
+  assignments: import('../config').ThemeAssignments;
 }
 
 export type UIActions =
@@ -143,5 +137,4 @@ export type UIActions =
   | UIContextmenuOpenAction
   | UICommandExecAction
   | UIWindowAppearanceAction
-  | UITabColorsAction
-  | UIForegroundSchemesAction;
+  | UIThemesAction;

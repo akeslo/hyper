@@ -4,6 +4,7 @@ import type {Stats} from 'fs';
 import {php_escapeshellcmd as escapeShellCmd} from 'php-escape-shell';
 
 import type {SSHDestination} from '../../typings/common';
+import type {ThemeAssignments, ThemeChange, ThemeLevel} from '../../typings/config';
 import {
   UI_FONT_SIZE_SET,
   UI_FONT_SIZE_INCR,
@@ -24,8 +25,7 @@ import {
   UI_CONTEXTMENU_OPEN,
   UI_COMMAND_EXEC,
   UI_WINDOW_APPEARANCE,
-  UI_TAB_COLORS,
-  UI_FOREGROUND_SCHEMES
+  UI_THEMES
 } from '../../typings/constants/ui';
 import type {HyperState, HyperDispatch, HyperActions, ITermGroups} from '../../typings/hyper';
 import rpc from '../rpc';
@@ -307,46 +307,59 @@ export function setWindowAppearance(backgroundColor: string | null, sidebar: boo
   };
 }
 
-export function setTabColors(tabColors: Record<string, string>): HyperActions {
+export function setThemes(assignments: ThemeAssignments): HyperActions {
   return {
-    type: UI_TAB_COLORS,
-    tabColors
+    type: UI_THEMES,
+    assignments
   };
 }
 
-// color is null to go back to the window color
-export function setTabColor(rootUid: string | null, color: string | null) {
+// The sessions a theme change at a level is for: the active pane, or all the
+// panes of the active tab
+export function themeTargetUids(state: HyperState, level: ThemeLevel): string[] {
+  const {termGroups, activeRootGroup} = state.termGroups;
+  if (level === 'pane') {
+    return state.sessions.activeUid ? [state.sessions.activeUid] : [];
+  }
+  if (level === 'tab') {
+    return activeRootGroup ? tabSessionUids(termGroups, activeRootGroup) : [];
+  }
+  return [];
+}
+
+// For the active tab or pane
+export function applyTheme(level: 'tab' | 'pane', change: ThemeChange) {
   return (dispatch: HyperDispatch, getState: () => HyperState) => {
-    const {termGroups} = getState();
-    const uid = rootUid ?? termGroups.activeRootGroup;
-    if (uid) {
-      rpc.emit('set tab color', {uids: tabSessionUids(termGroups.termGroups, uid), color});
+    const uids = themeTargetUids(getState(), level);
+    if (uids.length) {
+      rpc.emit('set theme', {level, uids, change});
     }
   };
 }
 
-export function setForegroundSchemes(window: string | null, tabs: Record<string, string>): HyperActions {
-  return {
-    type: UI_FOREGROUND_SCHEMES,
-    window,
-    tabs
+const paneTitle = (state: HyperState, uid: string) => state.sessions.sessions[uid]?.title || 'Shell';
+
+// The theme menu of a tab, which lists its panes when it has splits
+export function openTabMenu(rootUid: string) {
+  return (dispatch: HyperDispatch, getState: () => HyperState) => {
+    const state = getState();
+    const uids = tabSessionUids(state.termGroups.termGroups, rootUid);
+    rpc.emit('tab menu', {uids, panes: uids.map((uid) => ({uid, title: paneTitle(state, uid)}))});
   };
 }
 
-// scheme is null to go back to the window one
-export function setTabForeground(rootUid: string | null, scheme: string | null) {
+export function openPaneMenu(uid: string) {
   return (dispatch: HyperDispatch, getState: () => HyperState) => {
-    const {termGroups} = getState();
-    const uid = rootUid ?? termGroups.activeRootGroup;
-    if (uid) {
-      rpc.emit('set tab foreground', {uids: tabSessionUids(termGroups.termGroups, uid), scheme});
-    }
+    rpc.emit('pane menu', {uid, title: paneTitle(getState(), uid)});
   };
 }
 
-export function openTabColorMenu(rootUid: string) {
+// Makes a pane, of any tab, the active one
+export function focusPane(uid: string) {
   return (dispatch: HyperDispatch, getState: () => HyperState) => {
-    rpc.emit('tab color menu', {uids: tabSessionUids(getState().termGroups.termGroups, rootUid)});
+    if (!getState().sessions.sessions[uid]) return;
+    dispatch(setActiveSession(uid));
+    window.focusActiveTerm(uid);
   };
 }
 

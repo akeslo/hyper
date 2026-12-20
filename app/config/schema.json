@@ -313,6 +313,9 @@
             },
             "type": "object"
         },
+        "Record<string,ThemeSpec>": {
+            "type": "object"
+        },
         "configOptions": {
             "allOf": [
                 {
@@ -331,6 +334,14 @@
                         "disableAutoUpdates": {
                             "description": "if `true` hyper will not check for updates",
                             "type": "boolean"
+                        },
+                        "theme": {
+                            "description": "The id of the theme every window starts with (built-in or from `themes`).\nLeave it out to use the colors and font of this config.",
+                            "type": "string"
+                        },
+                        "themes": {
+                            "$ref": "#/definitions/Record<string,ThemeSpec>",
+                            "description": "Themes of your own, by id, next to the built-in ones. Each can set the\nbackground, the text colors and the font. Fields left out use the config."
                         },
                         "updateChannel": {
                             "description": "choose either `'stable'` for receiving highly polished, or `'canary'` for less polished but more frequent updates",
