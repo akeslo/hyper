@@ -19,6 +19,55 @@ export type ColorMap = {
   yellow: string;
 };
 
+/**
+ * A theme: background, text colors and font. Every field is optional; what a
+ * theme leaves out comes from the config.
+ */
+export type ThemeSpec = {
+  /** Shown in the menus (the id is used when it is left out) */
+  name?: string;
+  backgroundColor?: string;
+  /**
+   * A built-in text color scheme: 'soft-white', 'amber', 'green-phosphor',
+   * 'solarized' or 'dark-text'. Or a custom text color as '#rrggbb', which
+   * keeps the palette. The fields below override it.
+   */
+  textScheme?: string;
+  foregroundColor?: string;
+  cursorColor?: string;
+  cursorAccentColor?: string;
+  selectionColor?: string;
+  colors?: Partial<ColorMap>;
+  fontFamily?: string;
+  fontSize?: number;
+  fontWeight?: FontWeight;
+};
+
+/**
+ * What a level (all windows, a window, a tab or a pane) is set to: the id of a
+ * theme, or a theme of its own that can start from one (`base`).
+ */
+export type ThemeRef = string | (ThemeSpec & {base?: string});
+
+export type ThemeLevel = 'global' | 'window' | 'tab' | 'pane';
+
+/**
+ * A choice in a theme menu: a theme (null to inherit), or a background or text
+ * color on top of the theme the level has (null to go back to the theme's own)
+ */
+export type ThemeChange = {theme: string | null} | {backgroundColor: string | null} | {textScheme: string | null};
+
+/**
+ * What each level is set to. Tabs are listed by the sessions of their panes
+ * (each pane of a tab has the tab's entry), panes by their session.
+ */
+export type ThemeAssignments = {
+  global: ThemeRef | null;
+  window: ThemeRef | null;
+  tabs: Record<string, ThemeRef>;
+  panes: Record<string, ThemeRef>;
+};
+
 type rootConfigOptions = {
   /**
    * if `true` (default), Hyper will update plugins every 5 hours
@@ -32,6 +81,16 @@ type rootConfigOptions = {
   /** choose either `'stable'` for receiving highly polished, or `'canary'` for less polished but more frequent updates */
   updateChannel: 'stable' | 'canary';
   useConpty?: boolean;
+  /**
+   * Themes of your own, by id, next to the built-in ones. Each can set the
+   * background, the text colors and the font. Fields left out use the config.
+   */
+  themes?: Record<string, ThemeSpec>;
+  /**
+   * The id of the theme every window starts with (built-in or from `themes`).
+   * Leave it out to use the colors and font of this config.
+   */
+  theme?: string;
 };
 
 type profileConfigOptions = {
