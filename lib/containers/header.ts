@@ -3,11 +3,12 @@ import {createSelector} from 'reselect';
 import type {HyperState, HyperDispatch, ITab} from '../../typings/hyper';
 import {closeTab, changeTab, maximize, openHamburgerMenu, unmaximize, minimize, close} from '../actions/header';
 import {requestTermGroup} from '../actions/term-groups';
-import {execCommand, openTabColorMenu} from '../actions/ui';
+import {execCommand, focusPane, openPaneMenu, openTabMenu} from '../actions/ui';
 import Header from '../components/header';
-import {getBackgroundColor, getRootGroups, getTabForegrounds} from '../selectors';
+import {getBackgroundColor, getPaneThemes, getRootGroups, getTabThemes} from '../selectors';
 import {connect} from '../utils/plugins';
-import {getTabColor} from '../utils/tab-background';
+import {tabSessionUids} from '../utils/tab-background';
+import {ownTabThemeRef} from '../utils/themes';
 
 const isMac = /Mac/.test(navigator.userAgent);
 
@@ -16,7 +17,7 @@ const getActiveRootGroup = ({termGroups}: HyperState) => termGroups.activeRootGr
 const getActiveSessions = ({termGroups}: HyperState) => termGroups.activeSessions;
 const getActivityMarkers = ({ui}: HyperState) => ui.activityMarkers;
 const getAllTermGroups = ({termGroups}: HyperState) => termGroups.termGroups;
-const getTabColors = ({ui}: HyperState) => ui.tabColors;
+const getAssignments = ({ui}: HyperState) => ui.themeAssignments;
 const getTabs = createSelector(
   [
     getSessions,
@@ -25,22 +26,49 @@ const getTabs = createSelector(
     getActiveRootGroup,
     getActivityMarkers,
     getAllTermGroups,
-    getTabColors,
-    getTabForegrounds
+    getAssignments,
+    getTabThemes,
+    getPaneThemes,
+    getBackgroundColor,
+    ({ui}: HyperState) => ui.foregroundColor
   ],
-  (sessions, rootGroups, activeSessions, activeRootGroup, activityMarkers, termGroups, tabColors, tabForegrounds) =>
+  (
+    sessions,
+    rootGroups,
+    activeSessions,
+    activeRootGroup,
+    activityMarkers,
+    termGroups,
+    assignments,
+    tabThemes,
+    paneThemes,
+    windowBackground,
+    configForeground
+  ) =>
     rootGroups.map((t): ITab => {
       const activeSessionUid = activeSessions[t.uid];
       const session = sessions[activeSessionUid];
-      const backgroundColor = getTabColor(termGroups, t.uid, tabColors);
+      // The sidebar shows the colors of a tab with a theme of its own
+      const tabTheme = ownTabThemeRef(assignments, termGroups, t.uid) ? tabThemes[t.uid] : null;
+      const paneUids = tabSessionUids(termGroups, t.uid);
       return {
         uid: t.uid,
         title: session.title,
         isActive: t.uid === activeRootGroup,
         hasActivity: activityMarkers[session.uid],
-        backgroundColor,
-        // The sidebar entry shows the tab text color only on the tab background
-        foregroundColor: backgroundColor ? tabForegrounds[t.uid]?.foregroundColor : undefined
+        backgroundColor: tabTheme?.backgroundColor,
+        foregroundColor: tabTheme?.foregroundColor,
+        panes:
+          paneUids.length > 1
+            ? paneUids.map((uid) => ({
+                uid,
+                title: sessions[uid]?.title || 'Shell',
+                isActive: uid === activeSessionUid,
+                backgroundColor: paneThemes[uid]?.backgroundColor ?? windowBackground,
+                foregroundColor: paneThemes[uid]?.foregroundColor ?? configForeground,
+                hasOwnTheme: Boolean(assignments.panes[uid])
+              }))
+            : undefined
       };
     })
 );
@@ -93,8 +121,16 @@ const mapDispatchToProps = (dispatch: HyperDispatch) => {
       dispatch(close());
     },
 
-    openTabColorMenu: (uid: string) => {
-      dispatch(openTabColorMenu(uid));
+    openTabMenu: (uid: string) => {
+      dispatch(openTabMenu(uid));
+    },
+
+    openPaneMenu: (uid: string) => {
+      dispatch(openPaneMenu(uid));
+    },
+
+    focusPane: (uid: string) => {
+      dispatch(focusPane(uid));
     },
 
     hideSidebar: () => {

@@ -1,7 +1,6 @@
 import type {BrowserWindow, MenuItemConstructorOptions} from 'electron';
 
-import backgroundColorMenu, {tabColorMenu} from './background-color';
-import textColorMenu, {tabTextColorMenu} from './foreground-scheme';
+import themeMenu from './theme';
 
 const viewMenu = (
   commandKeys: Record<string, string>,
@@ -41,10 +40,7 @@ const viewMenu = (
           execCommand('window:toggleSidebar', focusedWindow as BrowserWindow);
         }
       },
-      backgroundColorMenu(execCommand),
-      tabColorMenu(execCommand),
-      textColorMenu(execCommand),
-      tabTextColorMenu(execCommand),
+      themeMenu(),
       {
         type: 'separator'
       },

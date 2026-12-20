@@ -6,6 +6,7 @@ import {updatePlugins} from './plugins';
 import {installCLI} from './utils/cli-install';
 import {foregroundSchemes} from './utils/foreground-schemes';
 import * as systemContextMenu from './utils/system-context-menu';
+import {builtinThemes} from './utils/themes';
 import {backgroundPresets} from './utils/window-background';
 
 const commands: Record<string, (focusedWindow?: BrowserWindow) => void> = {
@@ -140,56 +141,46 @@ const commands: Record<string, (focusedWindow?: BrowserWindow) => void> = {
   },
   'window:toggleSidebar': (focusedWindow) => {
     focusedWindow?.toggleSidebar();
-  },
-  'window:backgroundColor:reset': (focusedWindow) => {
-    focusedWindow?.setBackgroundOverride(undefined);
-  },
-  'window:backgroundColor:custom': (focusedWindow) => {
-    // Chromium only opens a color picker on a user gesture, which a menu click
-    // is not to the renderer. The second argument makes it count as one.
-    void focusedWindow?.webContents.executeJavaScript('window.pickBackgroundColor()', true);
   }
 };
 
-commands['tab:backgroundColor:reset'] = (focusedWindow) => {
-  focusedWindow?.rpc.emit('apply tab color', {color: null});
-};
-commands['tab:backgroundColor:custom'] = (focusedWindow) => {
-  // See window:backgroundColor:custom
-  void focusedWindow?.webContents.executeJavaScript('window.pickTabColor()', true);
-};
-
-backgroundPresets.forEach(({name, color}) => {
-  commands[`window:backgroundColor:${name.toLowerCase()}`] = (focusedWindow) => {
-    focusedWindow?.setBackgroundOverride(color);
+// Themes, for the active pane, the active tab, the window or all windows
+(['pane', 'tab', 'window', 'global'] as const).forEach((level) => {
+  commands[`${level}:theme:reset`] = (focusedWindow) => {
+    focusedWindow?.applyTheme(level, {theme: null});
   };
-  commands[`tab:backgroundColor:${name.toLowerCase()}`] = (focusedWindow) => {
-    focusedWindow?.rpc.emit('apply tab color', {color});
-  };
+  builtinThemes.forEach(({id}) => {
+    commands[`${level}:theme:${id}`] = (focusedWindow) => {
+      focusedWindow?.applyTheme(level, {theme: id});
+    };
+  });
 });
 
-// Text colors, like the background ones above
-commands['window:foregroundScheme:reset'] = (focusedWindow) => {
-  focusedWindow?.setForegroundOverride(undefined);
-};
-commands['window:foregroundScheme:custom'] = (focusedWindow) => {
-  // See window:backgroundColor:custom
-  void focusedWindow?.webContents.executeJavaScript('window.pickWindowForeground()', true);
-};
-commands['tab:foregroundScheme:reset'] = (focusedWindow) => {
-  focusedWindow?.rpc.emit('apply tab foreground', {scheme: null});
-};
-commands['tab:foregroundScheme:custom'] = (focusedWindow) => {
-  // See window:backgroundColor:custom
-  void focusedWindow?.webContents.executeJavaScript('window.pickTabForeground()', true);
-};
-foregroundSchemes.forEach(({id}) => {
-  commands[`window:foregroundScheme:${id}`] = (focusedWindow) => {
-    focusedWindow?.setForegroundOverride(id);
+// The background and text color commands from before themes (a keymap can name
+// them) now change the theme of their level the same way the menus do
+(['window', 'tab'] as const).forEach((level) => {
+  commands[`${level}:backgroundColor:reset`] = (focusedWindow) => {
+    focusedWindow?.applyTheme(level, {backgroundColor: null});
   };
-  commands[`tab:foregroundScheme:${id}`] = (focusedWindow) => {
-    focusedWindow?.rpc.emit('apply tab foreground', {scheme: id});
+  commands[`${level}:backgroundColor:custom`] = (focusedWindow) => {
+    focusedWindow?.pickThemeColor(level, 'background');
   };
+  backgroundPresets.forEach(({name, color}) => {
+    commands[`${level}:backgroundColor:${name.toLowerCase()}`] = (focusedWindow) => {
+      focusedWindow?.applyTheme(level, {backgroundColor: color});
+    };
+  });
+  commands[`${level}:foregroundScheme:reset`] = (focusedWindow) => {
+    focusedWindow?.applyTheme(level, {textScheme: null});
+  };
+  commands[`${level}:foregroundScheme:custom`] = (focusedWindow) => {
+    focusedWindow?.pickThemeColor(level, 'text');
+  };
+  foregroundSchemes.forEach(({id}) => {
+    commands[`${level}:foregroundScheme:${id}`] = (focusedWindow) => {
+      focusedWindow?.applyTheme(level, {textScheme: id});
+    };
+  });
 });
 
 //Special numeric command

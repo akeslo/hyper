@@ -24,8 +24,10 @@ declare global {
       clean: () => void;
       rpc: Server;
       profileName: string;
-      setBackgroundOverride: (color?: string) => void;
-      setForegroundOverride: (scheme?: string) => void;
+      // For the active tab or pane at those levels
+      applyTheme: (level: import('./config').ThemeLevel, change: import('./config').ThemeChange) => void;
+      pickThemeColor: (level: import('./config').ThemeLevel, kind: 'background' | 'text', uids?: string[]) => void;
+      refreshThemes: () => void;
       toggleSidebar: () => void;
     }
   }

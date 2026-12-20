@@ -525,7 +525,11 @@ export default class Term extends React.PureComponent<
 
   render() {
     return (
-      <div className={`term_fit ${this.props.isTermActive ? 'term_active' : ''}`} onMouseUp={this.onMouseUp}>
+      <div
+        className={`term_fit ${this.props.isTermActive ? 'term_active' : ''}`}
+        style={{backgroundColor: this.props.themeBackground}}
+        onMouseUp={this.onMouseUp}
+      >
         {this.props.customChildrenBefore}
         <div ref={this.onTermWrapperRef} className="term_fit term_wrapper" />
         {this.props.customChildren}

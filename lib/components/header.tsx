@@ -147,7 +147,8 @@ const Header = forwardRef<HTMLElement, HeaderProps>((props, ref) => {
           defaultProfile: props.defaultProfile,
           profiles: props.profiles.asMutable({deep: true}),
           openNewTab: props.openNewTab,
-          sidebar: props.sidebar
+          sidebar: props.sidebar,
+          onTabMenu: props.openTabMenu
         })}
       />
       {props.sidebar && (
@@ -158,7 +159,9 @@ const Header = forwardRef<HTMLElement, HeaderProps>((props, ref) => {
           onChange={onChangeIntent}
           onClose={props.onCloseTab}
           onHide={props.hideSidebar}
-          onColorMenu={props.openTabColorMenu}
+          onTabMenu={props.openTabMenu}
+          onPaneMenu={props.openPaneMenu}
+          onPaneFocus={props.focusPane}
           defaultProfile={props.defaultProfile}
           openNewTab={props.openNewTab}
         />

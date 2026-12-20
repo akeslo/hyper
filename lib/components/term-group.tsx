@@ -62,24 +62,26 @@ class TermGroup_ extends React.PureComponent<TermGroupProps> {
   renderTerm(uid: string) {
     const session = this.props.sessions[uid];
     const termRef = this.props.terms[uid];
+    // The pane's theme, if it has one, replaces the config colors and font
+    const theme = this.props.paneThemes[uid];
     const props = getTermProps(uid, this.props, {
       isTermActive: uid === this.props.activeSession,
       term: termRef ? termRef.term : null,
       fitAddon: termRef ? termRef.fitAddon : null,
       searchAddon: termRef ? termRef.searchAddon : null,
       scrollback: this.props.scrollback,
-      backgroundColor: this.props.backgroundColor,
-      foregroundColor: this.props.foregroundColor,
-      colors: this.props.colors,
+      backgroundColor: theme ? theme.backgroundColor : this.props.backgroundColor,
+      foregroundColor: theme ? theme.foregroundColor : this.props.foregroundColor,
+      colors: theme ? theme.colors : this.props.colors,
       cursorBlink: this.props.cursorBlink,
       cursorShape: this.props.cursorShape,
-      cursorColor: this.props.cursorColor,
-      cursorAccentColor: this.props.cursorAccentColor,
-      fontSize: this.props.fontSize,
-      fontFamily: this.props.fontFamily,
+      cursorColor: theme ? theme.cursorColor : this.props.cursorColor,
+      cursorAccentColor: theme ? theme.cursorAccentColor : this.props.cursorAccentColor,
+      fontSize: theme ? theme.fontSize : this.props.fontSize,
+      fontFamily: theme ? theme.fontFamily : this.props.fontFamily,
       uiFontFamily: this.props.uiFontFamily,
       fontSmoothing: this.props.fontSmoothing,
-      fontWeight: this.props.fontWeight,
+      fontWeight: theme ? theme.fontWeight : this.props.fontWeight,
       fontWeightBold: this.props.fontWeightBold,
       lineHeight: this.props.lineHeight,
       letterSpacing: this.props.letterSpacing,
@@ -101,7 +103,7 @@ class TermGroup_ extends React.PureComponent<TermGroupProps> {
       onCloseSearch: this.bind(this.props.onCloseSearch, null, uid),
       onContextMenu: this.bind(this.props.onContextMenu, null, uid),
       borderColor: this.props.borderColor,
-      selectionColor: this.props.selectionColor,
+      selectionColor: theme ? theme.selectionColor : this.props.selectionColor,
       quickEdit: this.props.quickEdit,
       webGLRenderer: this.props.webGLRenderer,
       webLinksActivationKey: this.props.webLinksActivationKey,
@@ -110,6 +112,7 @@ class TermGroup_ extends React.PureComponent<TermGroupProps> {
       screenReaderMode: this.props.screenReaderMode,
       windowsPty: this.props.windowsPty,
       imageSupport: this.props.imageSupport,
+      themeBackground: theme?.backgroundColor,
       uid
     });
 

@@ -8,10 +8,7 @@ declare global {
     __rpcId: string;
     rpc: Client;
     focusActiveTerm: (uid?: string) => void;
-    pickBackgroundColor: () => void;
-    pickTabColor: (uids?: string[]) => void;
-    pickWindowForeground: () => void;
-    pickTabForeground: (uids?: string[]) => void;
+    pickThemeColor: (options: {level: ThemeLevel; kind: 'background' | 'text'; uids: string[] | null}) => void;
     profileName: string;
   }
 
@@ -46,7 +43,7 @@ export type ITermState = Immutable<{
 
 export type cursorShapes = 'BEAM' | 'UNDERLINE' | 'BLOCK';
 import type {FontWeight, IWindowsPty, Terminal} from '@xterm/xterm';
-import type {ColorMap, configOptions} from './config';
+import type {ColorMap, configOptions, ThemeAssignments, ThemeLevel, ThemeSpec} from './config';
 
 export type uiState = Immutable<{
   _lastUpdate: number | null;
@@ -105,11 +102,10 @@ export type uiState = Immutable<{
   showHamburgerMenu: boolean | '';
   showWindowControls: boolean | 'left' | '';
   sidebar: boolean;
-  // By session uid
-  tabColors: Record<string, string>;
-  // Text color schemes: the window one, and those of tabs by session uid
-  windowForegroundScheme: string | null;
-  tabForegroundSchemes: Record<string, string>;
+  // What each level is set to (kept by the main process)
+  themeAssignments: ThemeAssignments;
+  // The themes of the config, by id
+  themes: Record<string, ThemeSpec>;
   termCSS: string;
   uiFontFamily: string;
   updateCanInstall: null | boolean;
@@ -243,6 +239,10 @@ export type TabProps = {
   onSelect: () => void;
   text: string;
   lastFocused: Date | undefined;
+  // The number of panes, when the tab has splits
+  paneCount?: number;
+  // Opens the theme menu of the tab (and its panes)
+  onMenu?: () => void;
 } & extensionProps;
 
 export type ITab = {
@@ -250,10 +250,23 @@ export type ITab = {
   title: string;
   isActive: boolean;
   hasActivity: boolean;
-  // Only when the tab has its own
+  // Only when the tab has a theme of its own
   backgroundColor?: string;
-  // Only when the tab has a background and a text color of its own
   foregroundColor?: string;
+  // Only when the tab has splits
+  panes?: IPane[];
+};
+
+// A pane of a tab with splits
+export type IPane = {
+  uid: string;
+  title: string;
+  isActive: boolean;
+  // The colors of its theme
+  backgroundColor: string;
+  foregroundColor: string;
+  // It has a theme of its own
+  hasOwnTheme: boolean;
 };
 
 export type TabsProps = {
@@ -267,6 +280,8 @@ export type TabsProps = {
   profiles: configOptions['profiles'];
   openNewTab: (profile: string) => void;
   sidebar: boolean;
+  // The theme menu of a tab, which lists its panes when it has splits
+  onTabMenu?: (uid: string) => void;
 } & extensionProps;
 
 export type SidebarProps = Pick<
@@ -275,7 +290,9 @@ export type SidebarProps = Pick<
 > & {
   isMac: boolean;
   onHide: () => void;
-  onColorMenu: (uid: string) => void;
+  onTabMenu: (uid: string) => void;
+  onPaneMenu: (uid: string) => void;
+  onPaneFocus: (uid: string) => void;
 };
 
 export type NotificationProps = {
@@ -336,6 +353,7 @@ export type TermGroupOwnProps = {
   | 'onResize'
   | 'onTitle'
   | 'padding'
+  | 'paneThemes'
   | 'quickEdit'
   | 'screenReaderMode'
   | 'scrollback'
@@ -374,6 +392,8 @@ import type {FitAddon} from '@xterm/addon-fit';
 import type {SearchAddon} from '@xterm/addon-search';
 export type TermProps = {
   backgroundColor: string;
+  // Set when the pane has a theme: painted around the terminal too
+  themeBackground?: string;
   bell: 'SOUND' | false;
   bellSound: string | null;
   bellSoundURL: string | null;

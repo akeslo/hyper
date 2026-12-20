@@ -17,14 +17,14 @@ import * as uiActions from './actions/ui';
 import * as updaterActions from './actions/updater';
 import HyperContainer from './containers/hyper';
 import rpc from './rpc';
-import {getBackgroundColor, getRootGroups, getTabBackgrounds, getTabForegrounds} from './selectors';
+import {getBackgroundColor, getPaneThemes} from './selectors';
 import configureStore from './store/configure-store';
 import * as config from './utils/config';
 import {getBase64FileData} from './utils/file';
-import {contrastRatio, foregroundPresets, needsContrastFix, NORMAL_TEXT_CONTRAST} from './utils/foreground-scheme';
+import {NORMAL_TEXT_CONTRAST} from './utils/foreground-scheme';
 import pickBackgroundColor from './utils/pick-background-color';
 import * as plugins from './utils/plugins';
-import {getTabColor, tabSessionUids} from './utils/tab-background';
+import type {ResolvedTheme} from './utils/themes';
 
 console.log('[renderer] index.tsx starting, platform:', process.platform);
 
@@ -42,77 +42,36 @@ Object.defineProperty(window, 'store', {get: () => store_});
 Object.defineProperty(window, 'rpc', {get: () => rpc});
 Object.defineProperty(window, 'config', {get: () => config});
 Object.defineProperty(window, 'plugins', {get: () => plugins});
-window.pickBackgroundColor = () =>
-  pickBackgroundColor(getBackgroundColor(store_.getState()), (color) => rpc.emit('set background color', color));
-// For the given sessions, or else the active tab
-window.pickTabColor = (uids) => {
+// A custom background or text color for a level: for the given sessions, or
+// else the active tab or pane. Called by the main process (see pickThemeColor
+// in app/ui/window.ts).
+window.pickThemeColor = ({level, kind, uids}) => {
   const state = store_.getState();
-  const {termGroups, activeRootGroup} = state.termGroups;
-  if (!uids && !activeRootGroup) return;
-  const sessionUids = uids ?? tabSessionUids(termGroups, activeRootGroup!);
-  const rootUid = Object.keys(termGroups).find(
-    (uid) => !termGroups[uid].parentUid && tabSessionUids(termGroups, uid).includes(sessionUids[0])
-  );
-  const current = (rootUid && getTabBackgrounds(state)[rootUid]) || getBackgroundColor(state);
-  pickBackgroundColor(current, (color) => rpc.emit('set tab color', {uids: sessionUids, color}));
-};
-
-// The root group of a tab, from the sessions of its panes
-const rootUidOf = (state: HyperState, sessionUids: string[]) => {
-  const {termGroups} = state.termGroups;
-  return Object.keys(termGroups).find(
-    (uid) => !termGroups[uid].parentUid && tabSessionUids(termGroups, uid).includes(sessionUids[0])
-  );
-};
-const currentForeground = (state: HyperState, rootUid?: string) =>
-  (rootUid && getTabForegrounds(state)[rootUid]?.foregroundColor) || state.ui.foregroundColor;
-window.pickWindowForeground = () => {
-  const state = store_.getState();
-  pickBackgroundColor(currentForeground(state, state.termGroups.activeRootGroup ?? undefined), (color) =>
-    rpc.emit('set window foreground', color)
-  );
-};
-// For the given sessions, or else the active tab
-window.pickTabForeground = (uids) => {
-  const state = store_.getState();
-  const {termGroups, activeRootGroup} = state.termGroups;
-  if (!uids && !activeRootGroup) return;
-  const sessionUids = uids ?? tabSessionUids(termGroups, activeRootGroup!);
-  pickBackgroundColor(currentForeground(state, rootUidOf(state, sessionUids)), (color) =>
-    rpc.emit('set tab foreground', {uids: sessionUids, scheme: color})
+  const targets = uids ?? uiActions.themeTargetUids(state, level);
+  if ((level === 'tab' || level === 'pane') && !targets.length) return;
+  const theme = targets.length ? getPaneThemes(state)[targets[0]] : null;
+  const current =
+    kind === 'background'
+      ? (theme?.backgroundColor ?? getBackgroundColor(state))
+      : (theme?.foregroundColor ?? state.ui.foregroundColor);
+  pickBackgroundColor(current, (color) =>
+    rpc.emit('set theme', {
+      level,
+      uids: targets,
+      change: kind === 'background' ? {backgroundColor: color} : {textScheme: color}
+    })
   );
 };
 
-// The scheme each tab uses, by root group uid
-const tabSchemes = (state: HyperState) => {
-  const {termGroups} = state.termGroups;
-  const {tabForegroundSchemes, windowForegroundScheme} = state.ui;
-  return Object.fromEntries(
-    getRootGroups(state).map(({uid}) => [
-      uid,
-      getTabColor(termGroups, uid, tabForegroundSchemes) ?? windowForegroundScheme
-    ])
-  );
-};
-
-// Says so when a newly chosen text color was too faint on its background and
+// Says so when a newly chosen theme had text too faint on its background, which
 // was changed to stay readable
-const warnAboutContrast = (before: Record<string, string | null>, state: HyperState) => {
-  const after = tabSchemes(state);
-  const backgrounds = getTabBackgrounds(state);
-  const windowColor = getBackgroundColor(state);
-  const fixed = Object.keys(after).find((uid) => {
-    const scheme = after[uid];
-    return scheme && scheme !== before[uid] && needsContrastFix(scheme, backgrounds[uid] || windowColor);
-  });
+const warnAboutContrast = (before: Record<string, ResolvedTheme | null>, state: HyperState) => {
+  const after = getPaneThemes(state);
+  const fixed = Object.keys(after).find((uid) => after[uid]?.contrastFixed && after[uid] !== before[uid]);
   if (!fixed) return;
-  const scheme = after[fixed]!;
-  const name = foregroundPresets.find(({id}) => id === scheme)?.name ?? scheme;
-  const preset = foregroundPresets.find(({id}) => id === scheme);
-  const ratio = contrastRatio(preset ? preset.foreground : scheme, backgrounds[fixed] || windowColor);
   store_.dispatch(
     addNotificationMessage(
-      `Text color ${name} has a contrast of only ${ratio.toFixed(1)}:1 on this background, so it was adjusted to ${NORMAL_TEXT_CONTRAST}:1 to stay readable.`
+      `The text colors of this theme were too faint on its background, so they were adjusted to a contrast of ${NORMAL_TEXT_CONTRAST}:1 to stay readable.`
     )
   );
 };
@@ -321,22 +280,18 @@ rpc.on('window appearance', ({backgroundColor, sidebar}) => {
   store_.dispatch(uiActions.setWindowAppearance(backgroundColor, sidebar));
 });
 
-rpc.on('tab colors', (tabColors) => {
-  store_.dispatch(uiActions.setTabColors(tabColors));
-});
-
-rpc.on('apply tab color', ({color}) => {
-  store_.dispatch(uiActions.setTabColor(null, color));
-});
-
-rpc.on('foreground schemes', ({window: windowScheme, tabs}) => {
-  const before = tabSchemes(store_.getState());
-  store_.dispatch(uiActions.setForegroundSchemes(windowScheme, tabs));
+rpc.on('themes', (assignments) => {
+  const before = getPaneThemes(store_.getState());
+  store_.dispatch(uiActions.setThemes(assignments));
   warnAboutContrast(before, store_.getState());
 });
 
-rpc.on('apply tab foreground', ({scheme}) => {
-  store_.dispatch(uiActions.setTabForeground(null, scheme));
+rpc.on('apply theme', ({level, change}) => {
+  store_.dispatch(uiActions.applyTheme(level, change));
+});
+
+rpc.on('focus pane', ({uid}) => {
+  store_.dispatch(uiActions.focusPane(uid));
 });
 
 rpc.on('leave full screen', () => {
