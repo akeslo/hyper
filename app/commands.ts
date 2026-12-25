@@ -4,6 +4,7 @@ import type {BrowserWindow} from 'electron';
 import {openConfig, getConfig} from './config';
 import {updatePlugins} from './plugins';
 import {installCLI} from './utils/cli-install';
+import {foregroundSchemes} from './utils/foreground-schemes';
 import * as systemContextMenu from './utils/system-context-menu';
 import {backgroundPresets} from './utils/window-background';
 
@@ -164,6 +165,30 @@ backgroundPresets.forEach(({name, color}) => {
   };
   commands[`tab:backgroundColor:${name.toLowerCase()}`] = (focusedWindow) => {
     focusedWindow?.rpc.emit('apply tab color', {color});
+  };
+});
+
+// Text colors, like the background ones above
+commands['window:foregroundScheme:reset'] = (focusedWindow) => {
+  focusedWindow?.setForegroundOverride(undefined);
+};
+commands['window:foregroundScheme:custom'] = (focusedWindow) => {
+  // See window:backgroundColor:custom
+  void focusedWindow?.webContents.executeJavaScript('window.pickWindowForeground()', true);
+};
+commands['tab:foregroundScheme:reset'] = (focusedWindow) => {
+  focusedWindow?.rpc.emit('apply tab foreground', {scheme: null});
+};
+commands['tab:foregroundScheme:custom'] = (focusedWindow) => {
+  // See window:backgroundColor:custom
+  void focusedWindow?.webContents.executeJavaScript('window.pickTabForeground()', true);
+};
+foregroundSchemes.forEach(({id}) => {
+  commands[`window:foregroundScheme:${id}`] = (focusedWindow) => {
+    focusedWindow?.setForegroundOverride(id);
+  };
+  commands[`tab:foregroundScheme:${id}`] = (focusedWindow) => {
+    focusedWindow?.rpc.emit('apply tab foreground', {scheme: id});
   };
 });
 

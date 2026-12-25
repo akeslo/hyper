@@ -4,6 +4,7 @@ import {execCommand} from '../commands';
 import {getProfiles} from '../config';
 import backgroundColorMenu, {tabColorMenu} from '../menus/menus/background-color';
 import editMenu from '../menus/menus/edit';
+import textColorMenu, {tabTextColorMenu} from '../menus/menus/foreground-scheme';
 import shellMenu from '../menus/menus/shell';
 import {getDecoratedKeymaps} from '../plugins';
 
@@ -36,7 +37,15 @@ const contextMenuTemplate = (
   ).submenu as MenuItemConstructorOptions[];
   const _edit = editMenu(commandKeys, execCommand).submenu.filter(filterCutCopy.bind(null, selection));
   return _edit
-    .concat(separator, _shell, separator, tabColorMenu(execCommand), backgroundColorMenu(execCommand))
+    .concat(
+      separator,
+      _shell,
+      separator,
+      tabColorMenu(execCommand),
+      backgroundColorMenu(execCommand),
+      tabTextColorMenu(execCommand),
+      textColorMenu(execCommand)
+    )
     .filter((menuItem) => !Object.prototype.hasOwnProperty.call(menuItem, 'enabled') || menuItem.enabled);
 };
 

@@ -24,7 +24,8 @@ import {
   UI_CONTEXTMENU_OPEN,
   UI_COMMAND_EXEC,
   UI_WINDOW_APPEARANCE,
-  UI_TAB_COLORS
+  UI_TAB_COLORS,
+  UI_FOREGROUND_SCHEMES
 } from '../../typings/constants/ui';
 import type {HyperState, HyperDispatch, HyperActions, ITermGroups} from '../../typings/hyper';
 import rpc from '../rpc';
@@ -320,6 +321,25 @@ export function setTabColor(rootUid: string | null, color: string | null) {
     const uid = rootUid ?? termGroups.activeRootGroup;
     if (uid) {
       rpc.emit('set tab color', {uids: tabSessionUids(termGroups.termGroups, uid), color});
+    }
+  };
+}
+
+export function setForegroundSchemes(window: string | null, tabs: Record<string, string>): HyperActions {
+  return {
+    type: UI_FOREGROUND_SCHEMES,
+    window,
+    tabs
+  };
+}
+
+// scheme is null to go back to the window one
+export function setTabForeground(rootUid: string | null, scheme: string | null) {
+  return (dispatch: HyperDispatch, getState: () => HyperState) => {
+    const {termGroups} = getState();
+    const uid = rootUid ?? termGroups.activeRootGroup;
+    if (uid) {
+      rpc.emit('set tab foreground', {uids: tabSessionUids(termGroups.termGroups, uid), scheme});
     }
   };
 }

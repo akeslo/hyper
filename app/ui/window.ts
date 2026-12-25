@@ -18,6 +18,7 @@ import {getDefaultProfile} from '../config';
 import {icon, homeDirectory} from '../config/paths';
 import {getSidebar, setSidebar} from '../config/windows';
 import {colorSubmenu} from '../menus/menus/background-color';
+import {schemeSubmenu} from '../menus/menus/foreground-scheme';
 import fetchNotifications from '../notifications';
 import notify from '../notify';
 import {decorateSessionOptions, decorateSessionClass} from '../plugins';
@@ -135,7 +136,47 @@ export function newWindow(
         void window.webContents.executeJavaScript(`window.pickTabColor(${JSON.stringify(uids)})`, true);
       }
     );
-    Menu.buildFromTemplate([{label: 'Tab Color', enabled: false}, ...submenu]).popup({window});
+    const textSubmenu = schemeSubmenu(
+      (scheme) => setTabForeground(uids, scheme ?? null),
+      () => {
+        // See window:backgroundColor:custom in app/commands.ts
+        void window.webContents.executeJavaScript(`window.pickTabForeground(${JSON.stringify(uids)})`, true);
+      }
+    );
+    Menu.buildFromTemplate([
+      {label: 'Tab Color', enabled: false},
+      ...submenu,
+      {type: 'separator'},
+      {label: 'Text Color', submenu: textSubmenu}
+    ]).popup({window});
+  });
+
+  // Text color schemes: one for the window, and by session for tabs, like the
+  // background colors. A scheme is a preset id or a custom #rrggbb.
+  let foregroundOverride: string | undefined;
+  const tabForegrounds = new Map<string, string>();
+  const emitForegroundSchemes = () => {
+    rpc.emit('foreground schemes', {window: foregroundOverride ?? null, tabs: Object.fromEntries(tabForegrounds)});
+  };
+  const setTabForeground = (uids: string[], scheme: string | null) => {
+    uids.forEach((uid) => {
+      if (scheme) {
+        tabForegrounds.set(uid, scheme);
+      } else {
+        tabForegrounds.delete(uid);
+      }
+    });
+    emitForegroundSchemes();
+  };
+  window.setForegroundOverride = (scheme) => {
+    foregroundOverride = scheme;
+    emitForegroundSchemes();
+  };
+  rpc.on('set window foreground', (scheme) => {
+    window.setForegroundOverride(scheme ?? undefined);
+  });
+  rpc.on('set tab foreground', ({uids, scheme}) => {
+    setTabForeground(uids, scheme);
   });
 
   // config changes
@@ -162,6 +203,7 @@ export function newWindow(
     // Before any session is added, so that terminals start at the right size
     updateAppearance();
     emitTabColors();
+    emitForegroundSchemes();
 
     if (rendererCrashed) {
       rendererCrashed = false;
@@ -292,6 +334,11 @@ export function newWindow(
       tabColors.set(options.uid, splitColor);
       emitTabColors();
     }
+    const splitForeground = options.splitDirection && options.activeUid && tabForegrounds.get(options.activeUid);
+    if (splitForeground) {
+      tabForegrounds.set(options.uid, splitForeground);
+      emitForegroundSchemes();
+    }
     rpc.emit('session add', info);
 
     session.on('data', (data: string) => {
@@ -309,6 +356,7 @@ export function newWindow(
       sessionInfos.delete(options.uid);
       sessionsToRestore.delete(options.uid);
       tabColors.delete(options.uid);
+      tabForegrounds.delete(options.uid);
     });
   });
 

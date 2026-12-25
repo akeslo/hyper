@@ -84,6 +84,8 @@ export default class Terms extends React.Component<React.PropsWithChildren<Terms
         {this.props.termGroups.map((termGroup) => {
           const {uid} = termGroup;
           const isActive = uid === this.props.activeRootGroup;
+          // A text color scheme replaces the config colors
+          const foreground = this.props.tabForegrounds[uid];
           const props = getTermGroupProps(uid, this.props, {
             termGroup,
             terms: this.terms,
@@ -91,14 +93,14 @@ export default class Terms extends React.Component<React.PropsWithChildren<Terms
             sessions: this.props.sessions,
             scrollback: this.props.scrollback,
             backgroundColor: this.props.tabBackgrounds[uid] || this.props.backgroundColor,
-            foregroundColor: this.props.foregroundColor,
+            foregroundColor: foreground?.foregroundColor ?? this.props.foregroundColor,
             borderColor: this.props.borderColor,
-            selectionColor: this.props.selectionColor,
-            colors: this.props.colors,
+            selectionColor: foreground?.selectionColor ?? this.props.selectionColor,
+            colors: foreground ? (foreground.colors as TermsProps['colors']) : this.props.colors,
             cursorShape: this.props.cursorShape,
             cursorBlink: this.props.cursorBlink,
-            cursorColor: this.props.cursorColor,
-            cursorAccentColor: this.props.cursorAccentColor,
+            cursorColor: foreground?.cursorColor ?? this.props.cursorColor,
+            cursorAccentColor: foreground?.cursorAccentColor ?? this.props.cursorAccentColor,
             fontSize: this.props.fontSize,
             fontFamily: this.props.fontFamily,
             uiFontFamily: this.props.uiFontFamily,

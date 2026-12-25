@@ -55,6 +55,8 @@ export type MainEvents = {
   'set background color': string;
   'set tab color': {uids: string[]; color: string | null};
   'tab color menu': {uids: string[]};
+  'set window foreground': string | null;
+  'set tab foreground': {uids: string[]; scheme: string | null};
   unmaximize: never;
 };
 
@@ -111,6 +113,10 @@ export type RendererEvents = {
   'tab colors': Record<string, string>;
   // For the active tab. color is null to go back to the window color
   'apply tab color': {color: string | null};
+  // Text color schemes: the window one (null for the config colors) and those of tabs, by session uid
+  'foreground schemes': {window: string | null; tabs: Record<string, string>};
+  // For the active tab. scheme is null to go back to the window one
+  'apply tab foreground': {scheme: string | null};
   'enter full screen': never;
   'leave full screen': never;
   'session data send': {uid: string | null; data: string; escaped?: boolean};
